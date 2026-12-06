@@ -1,7 +1,20 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "fitness-mcp",
-  "version": "0.1.0",
-  "description": "Garmin Connect e diário alimentar local em um único servidor MCP Go.",
-  "author": {"name": "Arthur Sens"}
+  "version": "0.2.0",
+  "description": "Garmin Connect, diário alimentar local e skills para revisão e registro fitness.",
+  "author": {"name": "Arthur Sens"},
+  "repository": "https://github.com/ArthurSens/fitness-mcp",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Fitness MCP",
+        "shortDescription": "Rotinas Garmin e alimentação",
+        "developerName": "Arthur Sens",
+        "category": "Productivity",
+        "capabilities": ["Read", "Write"],
+        "defaultPrompt": "Revise meus últimos sete dias completos de atividades, sono e alimentação registrada."
+      }
+    }
+  }
 }

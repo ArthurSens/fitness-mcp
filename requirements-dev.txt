@@ -1,0 +1,2 @@
+# Apenas validação de skills no host/CI; não faz parte do servidor ou imagem.
+PyYAML==6.0.3

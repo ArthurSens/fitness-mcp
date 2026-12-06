@@ -6,8 +6,9 @@ Servidor MCP pessoal **inteiramente em Go**, com uma conexão e dois módulos:
 - **diet:** catálogo de alimentos e diário de refeições em SQLite local, com cálculo de calorias, proteínas, carboidratos, gorduras e fibras. Sem integração Dietbox.
 
 Um processo, um binário e uma imagem Docker. Ferramentas têm prefixos `garmin_` e `diet_`.
-Não há gateway ou processo Python em execução. O manifesto de plugin local está incluído;
-esta versão ainda não contém skills de interpretação ou revisão fitness.
+Não há gateway ou processo Python em execução. O plugin local inclui skills para
+revisar um período e registrar/corrigir refeições, com catálogo versionado em
+`.agents/plugins/marketplace.json`. Veja [marketplace, instalação e atualização](docs/plugin-marketplace.md).
 
 ## Executar localmente
 
@@ -197,6 +198,9 @@ Uma sessão Garmin pode ser transferida posteriormente com autorização explíc
 usando o importador local e mantendo o processo de origem parado.
 
 ## Desenvolvimento e verificação
+
+Instale as dependências Python de validação em um ambiente virtual
+(`python3 -m pip install -r requirements-dev.txt`) antes de executar os checks.
 
 ```sh
 make check

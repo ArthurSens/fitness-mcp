@@ -15,6 +15,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - run: python3 -m pip install -r requirements-dev.txt
       - run: make check
       - run: bash -n scripts/configure-tunnel.sh scripts/tunnel.sh && sh -n scripts/tunnel-entrypoint.sh
       - run: make build
