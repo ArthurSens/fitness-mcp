@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "fitness": {
+      "type": "stdio",
+      "command": "${PLUGIN_ROOT}/bin/fitness-mcp",
+      "cwd": "${PLUGIN_ROOT}"
+    }
+  }
+}

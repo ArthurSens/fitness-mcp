@@ -1,0 +1,172 @@
+# fitness-mcp
+
+Servidor MCP pessoal **inteiramente em Go**, com uma conexão e dois módulos:
+
+- **Garmin:** leitura de saúde/atividades e escrita de treinos, agenda e medidas no Garmin Connect.
+- **diet:** catálogo de alimentos e diário de refeições em SQLite local, com cálculo de calorias, proteínas, carboidratos, gorduras e fibras. Sem integração Dietbox.
+
+Um processo, um binário e uma imagem Docker. Ferramentas têm prefixos `garmin_` e `diet_`.
+Não há gateway ou processo Python em execução. O manifesto de plugin local está incluído;
+esta versão ainda não contém skills de interpretação ou revisão fitness.
+
+## Executar localmente
+
+Requer Go 1.26.5+. Python 3 é usado apenas pelo smoke test opcional e importador TACO.
+
+```sh
+make build
+./bin/fitness-mcp doctor
+./bin/fitness-mcp
+```
+
+O último comando aguarda MCP em stdin; stdout é reservado ao protocolo.
+`diet` e o catálogo de exercícios funcionam sem autenticação Garmin ou internet.
+
+Por padrão, os dados ficam em `os.UserConfigDir()/fitness-mcp/`
+(`~/Library/Application Support/fitness-mcp/` no macOS).
+
+| Variável | Uso |
+| --- | --- |
+| `FITNESS_DATA_DIR` | Diretório de dados; contém `diet.sqlite` e `garmin/` |
+| `FITNESS_TIMEZONE` | Fuso IANA; padrão `America/Sao_Paulo` |
+| `DIET_DB_PATH` | Sobrescreve o caminho do diário SQLite |
+| `DIET_FOODS_FILE` | Catálogo JSON adicional opcional |
+| `GARMIN_TOKEN_FILE` | Sobrescreve `garmin/tokens.json` |
+
+Use caminhos absolutos. `.env` é carregado apenas quando informado:
+
+```sh
+./bin/fitness-mcp --env-file /caminho/fitness-mcp/.env doctor
+```
+
+Variáveis já exportadas têm prioridade. O exemplo `.env.example` não deve substituir uma configuração existente.
+
+## Autenticar Garmin
+
+```sh
+./bin/fitness-mcp garmin login
+./bin/fitness-mcp doctor --garmin
+```
+
+O login solicita email, senha oculta e MFA no terminal. Senha não é armazenada;
+tokens renováveis ficam em arquivo privado. Não há ferramenta MCP de login.
+`doctor` verifica apenas recursos locais; `doctor --garmin` também consulta o perfil
+para verificar autenticação, exibindo somente estado. `connection_status` não faz essa consulta.
+Uma sessão expirada não impede o módulo `diet` de funcionar.
+
+O cliente é `github.com/barnes-c/go-garminconnect` **v1.1.2**, API não oficial.
+Autenticação, renovação e escritas usam a biblioteca. Leituras usam caminhos fixos
+e o token do cliente, preservando JSON original e paginação sem perder campos dos
+modelos tipados. Nenhuma ferramenta aceita URL ou endpoint arbitrário.
+
+## Cliente MCP
+
+```json
+{
+  "mcpServers": {
+    "fitness": {
+      "command": "/CAMINHO/fitness-mcp/bin/fitness-mcp"
+    }
+  }
+}
+```
+
+`plugin.json` e `mcp.json` permitem carregar o repositório em clientes compatíveis
+com plugins locais depois de `make build`. Configurar esta conexão não troca os
+túneis ou containers dos projetos anteriores.
+
+## Docker
+
+```sh
+docker compose build
+docker compose run --rm -T fitness doctor
+docker compose run --rm -it fitness garmin login
+docker compose run --rm -T fitness doctor --garmin
+```
+
+A imagem executa sem root, tem certificados CA e persiste dados no volume
+`fitness-mcp_fitness_data`. Não remova esse volume para preservar diário e sessão.
+Para execução MCP stdio pelo cliente, use `docker compose -f /CAMINHO/fitness-mcp/compose.yaml run --rm -T fitness`.
+Não execute dois logins com a mesma sessão. O lock local serializa operações Garmin,
+incluindo renovação de tokens e progresso de escritas, entre processos deste servidor.
+
+## Ferramentas
+
+| Ferramenta | Função |
+| --- | --- |
+| `connection_status` | Estado local do SQLite, catálogo e presença da sessão Garmin |
+| `diet_search_foods` | Busca TACO, catálogo adicional e alimentos cadastrados |
+| `diet_create_food` / `diet_update_food` | Cadastro/correção de alimentos por 100 g |
+| `diet_record_meal` | Registra alimentos e gramas; calcula nutrientes no servidor |
+| `diet_list_meals` | Consulta refeições, IDs e versões; siga `next_offset` |
+| `diet_update_meal` / `diet_delete_meal` | Corrige/exclui com `expected_version` |
+| `diet_get_consumption_totals` | Totais de todos os registros no período, sem limite de página |
+| `garmin_get_sleep` / `garmin_get_daily_activity` | Sono, passos e calorias diárias |
+| `garmin_get_recovery` | Prontidão, status/carga, balanço de quatro semanas, HRV e Body Battery |
+| `garmin_list_activities` / `garmin_get_activity` | Atividades, detalhes, voltas e séries |
+| `garmin_get_body_measurements` | Peso/composição, mantendo IDs e versões da origem |
+| `garmin_list_workouts` / `garmin_get_workout` | Treinos prescritos salvos |
+| `garmin_get_workout_types` / `garmin_search_exercises` | Tipos e catálogo para montar payloads nativos |
+| `garmin_list_scheduled_workouts` | Agenda por período e IDs de agendamento |
+| `garmin_create_workout` | Cria payload nativo e opcionalmente agenda |
+| `garmin_delete_workout` / `garmin_delete_scheduled_workout` | Exclui treino ou somente ocorrência da agenda |
+| `garmin_record_body_measurement` / `garmin_delete_body_measurement` | Registra/remove medidas no Garmin |
+
+Datas `start_date` e `end_date` são inclusivas no fuso configurado. Nas leituras
+Garmin, siga `next_start_date` mantendo `end_date`, ou `next_offset`, até `null`.
+`partial=true` e `errors` indicam falhas, não ausência de dados. Leituras preservam
+unidades Garmin (peso pode vir em gramas); escrita de peso usa kg e percentuais 0–100.
+
+Escritas publicam imediatamente; interpretação de texto e prescrições fica no cliente/skills.
+Treino criado/agendado não comprova sincronização com o relógio.
+
+### Consistência de escritas
+
+Reutilize a mesma `idempotency_key` e argumentos para repetir criações Garmin,
+registro de medidas, alimentos e refeições. Chaves com conteúdo diferente são recusadas.
+O diário Garmin em `garmin/operations.sqlite` salva etapas antes das chamadas externas:
+uma criação concluída não é repetida quando só o agendamento foi recusado.
+
+Falhas de rede, HTTP 5xx ou importações FIT sem confirmação preservam estado incerto.
+`outcome_unknown` bloqueia repetição automática; consulte o estado remoto antes de
+decidir uma nova operação. Upload FIT aceito sem `successes`, ou com `failures`,
+não é apresentado como medida registrada. A geração FIT é Go e omite valores
+desconhecidos, preservando zeros explícitos. Restrições de representação FIT são validadas.
+
+No `diet`, corrigir um alimento não muda refeições anteriores. Trocar os itens de
+uma refeição recalcula com o catálogo atual; editar apenas notas/horário preserva
+o snapshot nutricional. Quantidades estimadas podem ser marcadas `estimated`.
+Totais representam apenas o que foi registrado. Veja [dados nutricionais](docs/nutrition-data.md).
+
+## Migração dos projetos anteriores
+
+Os repositórios originais e seus serviços não são modificados. Para usar um diário
+existente, configure `DIET_DB_PATH` para o SQLite anterior ou faça uma cópia consistente
+com a API de backup do SQLite. Não copie apenas o `.sqlite` enquanto houver WAL ativo.
+O schema, IDs, versões e chaves do `diet-box-mcp` são preservados. Use um único serviço
+durante a transição para evitar duas conexões MCP registrando a mesma solicitação.
+
+Tokens Python têm formato diferente dos da Barnes. Faça um novo login local para o
+novo servidor. O journal Python também não é importado: antes da troca, conclua ou
+revise operações pendentes e não reenvie escritas antigas como novas operações.
+Nenhuma sessão ou base pessoal foi copiada durante a implementação.
+
+## Desenvolvimento e verificação
+
+```sh
+make check
+make build
+python3 scripts/smoke.py
+```
+
+Os testes usam SQLite temporário, SDK MCP real e HTTP simulado. Cobrem refeições,
+cadastros, migração do schema alimentar, concorrência, paginação, falhas parciais,
+isolamento entre módulos, replay após reinício, escritas incertas e bytes/CRC do FIT.
+O smoke test inicia o binário por stdio com diretório temporário, descobre as 25
+ferramentas e registra uma refeição sintética sem conta Garmin.
+
+Validação autenticada de login, saúde, treinos e medidas no Garmin permanece
+necessária antes de substituir o serviço Python em uso. Testes simulados não
+comprovam disponibilidade de endpoints na conta, nem entrega ao relógio.
+
+Veja [origem do código e atribuições](docs/provenance.md).

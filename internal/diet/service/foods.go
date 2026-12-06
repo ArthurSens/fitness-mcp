@@ -1,0 +1,111 @@
+package service
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/ArthurSens/fitness-mcp/internal/diet/catalog"
+	"github.com/ArthurSens/fitness-mcp/internal/diet/store"
+	"github.com/google/uuid"
+)
+
+type FoodInput struct {
+	Name        string         `json:"name" jsonschema:"Nome do alimento ou produto."`
+	Group       string         `json:"group,omitempty"`
+	Brand       string         `json:"brand,omitempty"`
+	Preparation string         `json:"preparation,omitempty" jsonschema:"Preparo correspondente aos valores, como cozido ou cru."`
+	Source      string         `json:"source" jsonschema:"Origem dos valores: rótulo informado pelo usuário, fabricante ou outra referência identificada. Não invente dados ausentes."`
+	Per100g     catalog.Values `json:"per_100g" jsonschema:"Os cinco valores são obrigatórios, finitos e não negativos, por 100 gramas. Converta porções em gramas proporcionalmente. Não trate ml como g sem conversão conhecida nem valores ausentes como zero."`
+}
+
+type CreateFoodInput struct {
+	IdempotencyKey string    `json:"idempotency_key" jsonschema:"Chave estável desta operação; reutilize para repetir o cadastro sem duplicar."`
+	Food           FoodInput `json:"food"`
+}
+
+type UpdateFoodInput struct {
+	ID              string    `json:"id" jsonschema:"ID custom: de alimento cadastrado no SQLite. TACO e catálogo de arquivo não são editáveis por esta ferramenta."`
+	ExpectedVersion int       `json:"expected_version" jsonschema:"Versão atual retornada por search_foods; impede sobrescrever outra correção."`
+	Food            FoodInput `json:"food" jsonschema:"Cadastro completo corrigido. Substitui os dados do alimento; não altera refeições salvas."`
+}
+
+func (in FoodInput) validated() (catalog.Food, error) {
+	f := catalog.Food{Name: strings.TrimSpace(in.Name), Group: strings.TrimSpace(in.Group), Brand: strings.TrimSpace(in.Brand), Preparation: strings.TrimSpace(in.Preparation), Source: strings.TrimSpace(in.Source), Per100g: in.Per100g, Complete: true}
+	if f.Name == "" || len(f.Name) > 500 || len(f.Group) > 200 || len(f.Brand) > 200 || len(f.Preparation) > 500 || f.Source == "" || len(f.Source) > 2000 {
+		return catalog.Food{}, fmt.Errorf("nome e origem são obrigatórios; limites em bytes: nome/preparo 500, grupo/marca 200, origem 2000")
+	}
+	if !f.Per100g.Complete() || !f.Per100g.Nutrients().Valid() {
+		return catalog.Food{}, fmt.Errorf("informe os cinco nutrientes por 100 g, com valores finitos e não negativos; ausentes não são zero")
+	}
+	return f, nil
+}
+
+func (s *Service) CreateFood(ctx context.Context, in CreateFoodInput) (catalog.Food, error) {
+	if strings.TrimSpace(in.IdempotencyKey) == "" || len(in.IdempotencyKey) > 128 {
+		return catalog.Food{}, fmt.Errorf("idempotency_key deve ter de 1 a 128 bytes")
+	}
+	f, err := in.Food.validated()
+	if err != nil {
+		return catalog.Food{}, err
+	}
+	b, err := json.Marshal(f)
+	if err != nil {
+		return catalog.Food{}, err
+	}
+	hash := fmt.Sprintf("%x", sha256.Sum256(b))
+	// Avoid even a theoretical collision with IDs in an optional file catalog.
+	for {
+		f.ID = "custom:" + uuid.NewString()
+		r, err := s.Catalog.Search(f.ID, 1)
+		if err != nil {
+			return catalog.Food{}, err
+		}
+		if r.Matches == 0 {
+			break
+		}
+	}
+	f.Version = 1
+	f.CreatedAt = time.Now().UTC().Format(time.RFC3339Nano)
+	f.UpdatedAt = f.CreatedAt
+	return s.Store.CreateFood(ctx, in.IdempotencyKey, hash, f)
+}
+
+func (s *Service) UpdateFood(ctx context.Context, in UpdateFoodInput) (catalog.Food, error) {
+	if !strings.HasPrefix(in.ID, "custom:") || in.ExpectedVersion < 1 {
+		return catalog.Food{}, fmt.Errorf("informe ID custom: e expected_version maior que zero")
+	}
+	f, err := in.Food.validated()
+	if err != nil {
+		return catalog.Food{}, err
+	}
+	old, err := s.Store.Food(ctx, in.ID)
+	if err != nil {
+		return catalog.Food{}, err
+	}
+	if old.Version != in.ExpectedVersion {
+		return catalog.Food{}, store.ErrFoodConflict
+	}
+	f.ID, f.Version, f.CreatedAt = old.ID, old.Version+1, old.CreatedAt
+	f.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano)
+	return s.Store.UpdateFood(ctx, f, in.ExpectedVersion)
+}
+
+func (s *Service) FoodCatalog(ctx context.Context) (*catalog.Catalog, error) {
+	extra, err := s.Store.Foods(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return s.Catalog.WithFoods(extra)
+}
+
+func (s *Service) SearchFoods(ctx context.Context, query string, limit int) (catalog.SearchResult, error) {
+	c, err := s.FoodCatalog(ctx)
+	if err != nil {
+		return catalog.SearchResult{}, err
+	}
+	return c.Search(query, limit)
+}

@@ -1,0 +1,576 @@
+[
+  {
+    "name": "get_sleep",
+    "description": "Sono por datas inclusivas: estágios, horários e métricas disponíveis.",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "start_date": {
+          "format": "date",
+          "title": "Start Date",
+          "type": "string"
+        },
+        "end_date": {
+          "format": "date",
+          "title": "End Date",
+          "type": "string"
+        },
+        "page_days": {
+          "default": 7,
+          "maximum": 31,
+          "minimum": 1,
+          "title": "Page Days",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start_date",
+        "end_date"
+      ],
+      "title": "DailyRange",
+      "type": "object"
+    }
+  },
+  {
+    "name": "get_daily_activity",
+    "description": "Atividade diária, passos e calorias ativas/de repouso; valores originais Garmin.",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "start_date": {
+          "format": "date",
+          "title": "Start Date",
+          "type": "string"
+        },
+        "end_date": {
+          "format": "date",
+          "title": "End Date",
+          "type": "string"
+        },
+        "page_days": {
+          "default": 7,
+          "maximum": 31,
+          "minimum": 1,
+          "title": "Page Days",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start_date",
+        "end_date"
+      ],
+      "title": "DailyRange",
+      "type": "object"
+    }
+  },
+  {
+    "name": "get_recovery",
+    "description": "Recuperação: prontidão, status/carga, balanço de carga, HRV e Body Battery por dia.",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "start_date": {
+          "format": "date",
+          "title": "Start Date",
+          "type": "string"
+        },
+        "end_date": {
+          "format": "date",
+          "title": "End Date",
+          "type": "string"
+        },
+        "page_days": {
+          "default": 7,
+          "maximum": 31,
+          "minimum": 1,
+          "title": "Page Days",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start_date",
+        "end_date"
+      ],
+      "title": "DailyRange",
+      "type": "object"
+    }
+  },
+  {
+    "name": "list_activities",
+    "description": "Atividades realizadas por datas inclusivas; siga next_offset.",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "start_date": {
+          "format": "date",
+          "title": "Start Date",
+          "type": "string"
+        },
+        "end_date": {
+          "format": "date",
+          "title": "End Date",
+          "type": "string"
+        },
+        "offset": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 50,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "activity_type": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[a-z_]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Activity Type"
+        }
+      },
+      "required": [
+        "start_date",
+        "end_date"
+      ],
+      "title": "Activities",
+      "type": "object"
+    }
+  },
+  {
+    "name": "get_activity",
+    "description": "Resumo, séries de dados, voltas ou séries de exercícios da atividade.",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "activity_id": {
+          "pattern": "^[1-9][0-9]{0,19}$",
+          "title": "Activity Id",
+          "type": "string"
+        },
+        "section": {
+          "default": "summary",
+          "enum": [
+            "summary",
+            "details",
+            "splits",
+            "exercise_sets"
+          ],
+          "title": "Section",
+          "type": "string"
+        }
+      },
+      "required": [
+        "activity_id"
+      ],
+      "title": "Activity",
+      "type": "object"
+    }
+  },
+  {
+    "name": "get_body_measurements",
+    "description": "Peso e composição corporal registrados. Preserva IDs/versões para exclusão.",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "start_date": {
+          "format": "date",
+          "title": "Start Date",
+          "type": "string"
+        },
+        "end_date": {
+          "format": "date",
+          "title": "End Date",
+          "type": "string"
+        },
+        "page_days": {
+          "default": 7,
+          "maximum": 31,
+          "minimum": 1,
+          "title": "Page Days",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start_date",
+        "end_date"
+      ],
+      "title": "DailyRange",
+      "type": "object"
+    }
+  },
+  {
+    "name": "list_workouts",
+    "description": "Treinos prescritos salvos no Garmin Connect; siga next_offset.",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "offset": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 50,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "title": "Workouts",
+      "type": "object"
+    }
+  },
+  {
+    "name": "get_workout",
+    "description": "Payload completo de um treino prescrito por workout_id.",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "workout_id": {
+          "pattern": "^[1-9][0-9]{0,19}$",
+          "title": "Workout Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workout_id"
+      ],
+      "title": "WorkoutID",
+      "type": "object"
+    }
+  },
+  {
+    "name": "get_workout_types",
+    "description": "Tipos, condições e alvos Garmin para montar payloads de treino.",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "Empty",
+      "type": "object"
+    }
+  },
+  {
+    "name": "search_exercises",
+    "description": "Busca no catálogo por nome em inglês/categoria; retorna category e exercise. No payload use category e exerciseName=exercise. Não traduz nem escolhe exercícios.",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "maxLength": 100,
+          "minLength": 2,
+          "title": "Query",
+          "type": "string"
+        },
+        "offset": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 30,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "title": "ExerciseSearch",
+      "type": "object"
+    }
+  },
+  {
+    "name": "list_scheduled_workouts",
+    "description": "Treinos agendados no calendário, incluindo schedule IDs.",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "start_date": {
+          "format": "date",
+          "title": "Start Date",
+          "type": "string"
+        },
+        "end_date": {
+          "format": "date",
+          "title": "End Date",
+          "type": "string"
+        },
+        "page_days": {
+          "default": 7,
+          "maximum": 31,
+          "minimum": 1,
+          "title": "Page Days",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start_date",
+        "end_date"
+      ],
+      "title": "DailyRange",
+      "type": "object"
+    }
+  },
+  {
+    "name": "create_workout",
+    "description": "Cria um treino com payload nativo Garmin e agenda se scheduled_date for informada. Escrita direta, sem confirmação. Não adapta a prescrição. Use idempotency_key única por operação; retries usam a mesma chave e argumentos. Criação/agendamento não são atômicos. Não garante sincronização com relógio. Não repita com nova chave após resultado incerto.",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "idempotency_key": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "workout": {
+          "additionalProperties": true,
+          "description": "Payload nativo Garmin: workoutName, sportType, workoutSegments e etapas.",
+          "title": "Workout",
+          "type": "object"
+        },
+        "scheduled_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scheduled Date"
+        }
+      },
+      "required": [
+        "idempotency_key",
+        "workout"
+      ],
+      "title": "CreateWorkout",
+      "type": "object"
+    }
+  },
+  {
+    "name": "delete_workout",
+    "description": "Exclui definitivamente um treino salvo por workout_id, sem confirmação. Não exclui atividade realizada; para retirar um agendamento use garmin_delete_scheduled_workout.",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "workout_id": {
+          "pattern": "^[1-9][0-9]{0,19}$",
+          "title": "Workout Id",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Idempotency Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workout_id",
+        "idempotency_key"
+      ],
+      "title": "DeleteWorkout",
+      "type": "object"
+    }
+  },
+  {
+    "name": "delete_scheduled_workout",
+    "description": "Remove uma ocorrência do calendário por schedule_id, preservando o treino salvo.",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "schedule_id": {
+          "pattern": "^[1-9][0-9]{0,19}$",
+          "title": "Schedule Id",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Idempotency Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schedule_id",
+        "idempotency_key"
+      ],
+      "title": "DeleteSchedule",
+      "type": "object"
+    }
+  },
+  {
+    "name": "record_body_measurement",
+    "description": "Registra peso (kg) e composição corporal opcional no Garmin Connect. Percentuais são 0–100, massas em kg; occurred_at exige fuso. Não estima campos ausentes. Use a mesma chave e argumentos em retries. Composição corporal usa importação FIT; consulte garmin_get_body_measurements para IDs/versões.",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "idempotency_key": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "weight_kg": {
+          "exclusiveMinimum": 0,
+          "maximum": 1000,
+          "title": "Weight Kg",
+          "type": "number"
+        },
+        "body_fat_percent": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Body Fat Percent"
+        },
+        "body_water_percent": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Body Water Percent"
+        },
+        "muscle_mass_kg": {
+          "anyOf": [
+            {
+              "maximum": 1000,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Muscle Mass Kg"
+        },
+        "bone_mass_kg": {
+          "anyOf": [
+            {
+              "maximum": 1000,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bone Mass Kg"
+        },
+        "visceral_fat_rating": {
+          "anyOf": [
+            {
+              "maximum": 255,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Visceral Fat Rating"
+        },
+        "bmi": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 200,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bmi"
+        }
+      },
+      "required": [
+        "idempotency_key",
+        "occurred_at",
+        "weight_kg"
+      ],
+      "title": "RecordBody",
+      "type": "object"
+    }
+  },
+  {
+    "name": "delete_body_measurement",
+    "description": "Exclui medida corporal por weight_id (versão/PK Garmin) e data do registro. Sem confirmação; não exclui todas as medidas do dia.",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "idempotency_key": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "weight_id": {
+          "pattern": "^[1-9][0-9]{0,19}$",
+          "title": "Weight Id",
+          "type": "string"
+        },
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "idempotency_key",
+        "weight_id",
+        "date"
+      ],
+      "title": "DeleteBody",
+      "type": "object"
+    }
+  }
+]

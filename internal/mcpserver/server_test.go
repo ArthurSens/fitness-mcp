@@ -1,0 +1,120 @@
+package mcpserver
+
+import (
+	"context"
+	"encoding/json"
+	"github.com/ArthurSens/fitness-mcp/internal/diet/catalog"
+	"github.com/ArthurSens/fitness-mcp/internal/diet/service"
+	"github.com/ArthurSens/fitness-mcp/internal/diet/store"
+	"github.com/ArthurSens/fitness-mcp/internal/garmin"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
+	root := t.TempDir()
+	db, err := store.Open(filepath.Join(root, "diet.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	c, err := catalog.New("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	loc, _ := time.LoadLocation("America/Sao_Paulo")
+	s, err := New(&service.Service{Catalog: c, Store: db, Location: loc}, &garmin.Service{DataDir: filepath.Join(root, "garmin"), TokenFile: filepath.Join(root, "missing.json"), Location: loc})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	st, ct := mcp.NewInMemoryTransports()
+	ss, err := s.Connect(ctx, st, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ss.Close()
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cs.Close()
+	list, err := cs.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Tools) != 25 {
+		t.Fatalf("tools %d", len(list.Tools))
+	}
+	for _, tool := range list.Tools {
+		if strings.Contains(tool.Name, "dietbox") || strings.Contains(tool.Name, "meal_plan") {
+			t.Fatalf("legacy tool %s", tool.Name)
+		}
+		if tool.InputSchema == nil {
+			t.Fatal("missing schema")
+		}
+		if strings.Contains(tool.Name, "delete_") && (tool.Annotations.DestructiveHint == nil || !*tool.Annotations.DestructiveHint) {
+			t.Fatal("missing destructive hint")
+		}
+	}
+	call := func(name string, args map[string]any, wantError bool) map[string]any {
+		t.Helper()
+		r, e := cs.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: args})
+		if e != nil || r.IsError != wantError {
+			t.Fatalf("%s: %+v %v", name, r, e)
+		}
+		text := r.Content[0].(*mcp.TextContent).Text
+		var out map[string]any
+		if e = json.Unmarshal([]byte(text), &out); e != nil {
+			if wantError {
+				return map[string]any{"error": text}
+			}
+			t.Fatal(e)
+		}
+		return out
+	}
+	call("garmin_get_sleep", map[string]any{"start_date": "2026-12-01", "end_date": "2026-12-01"}, true)
+	call("connection_status", map[string]any{}, false)
+	food := call("diet_create_food", map[string]any{"idempotency_key": "food-1", "food": map[string]any{"name": "Alimento de teste", "source": "rótulo sintético", "per_100g": map[string]any{"calories_kcal": 200, "protein_g": 10, "carbohydrates_g": 25, "fat_g": 5, "fiber_g": 2}}}, false)
+	// The service returns a food directly.
+	foodID := food["id"]
+	if foodID == nil {
+		t.Fatalf("food %v", food)
+	}
+	args := map[string]any{"idempotency_key": "meal-1", "occurred_at": "2026-12-01T12:00:00-03:00", "items": []any{map[string]any{"food_id": foodID, "grams": 150}}}
+	meal := call("diet_record_meal", args, false)
+	saved := meal["meal"].(map[string]any)
+	if saved["nutrients"].(map[string]any)["calories_kcal"] != float64(300) {
+		t.Fatalf("meal %v", meal)
+	}
+	replay := call("diet_record_meal", args, false)
+	if replay["replayed"] != true {
+		t.Fatal("duplicated meal")
+	}
+	totals := call("diet_get_consumption_totals", map[string]any{"start_date": "2026-12-01", "end_date": "2026-12-01"}, false)
+	raw, _ := json.Marshal(totals)
+	if !strings.Contains(string(raw), `"calories_kcal":300`) {
+		t.Fatalf("totals %s", raw)
+	}
+	call("diet_delete_meal", map[string]any{"id": saved["id"], "expected_version": saved["version"]}, false)
+	call("diet_record_meal", args, true)
+	for _, test := range []struct {
+		name string
+		args map[string]any
+	}{
+		{"garmin_get_sleep", map[string]any{}},
+		{"garmin_get_sleep", map[string]any{"start_date": "2026-02-30", "end_date": "2026-03-01"}},
+		{"garmin_get_activity", map[string]any{"activity_id": "../../secret"}},
+		{"garmin_search_exercises", map[string]any{"query": "squat", "offset": -1}},
+		{"garmin_get_workout_types", map[string]any{"url": "https://example.com"}},
+		{"diet_search_foods", map[string]any{"query": "arroz", "unexpected": true}},
+		{"diet_record_meal", map[string]any{}},
+	} {
+		call(test.name, test.args, true)
+	}
+	call("garmin_search_exercises", map[string]any{"query": "squat"}, false)
+}

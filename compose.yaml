@@ -1,0 +1,17 @@
+name: fitness-mcp
+services:
+  fitness:
+    build: .
+    image: fitness-mcp:0.1.0
+    stdin_open: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      FITNESS_TIMEZONE: ${FITNESS_TIMEZONE:-America/Sao_Paulo}
+    volumes:
+      - fitness_data:/data
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+volumes:
+  fitness_data:

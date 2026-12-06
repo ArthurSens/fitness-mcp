@@ -1,0 +1,7 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "fitness-mcp",
+  "version": "0.1.0",
+  "description": "Garmin Connect e diário alimentar local em um único servidor MCP Go.",
+  "author": {"name": "Arthur Sens"}
+}
