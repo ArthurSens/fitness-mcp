@@ -92,6 +92,22 @@ túneis ou containers dos projetos anteriores.
 
 ## Docker
 
+O workflow `Publish containers` publica no GHCR a cada push em `main` e também
+pode ser executado manualmente. As duas variantes suportam `linux/amd64` e
+`linux/arm64`, com tags imutáveis pelo SHA completo do commit:
+
+- `ghcr.io/arthursens/fitness-mcp:<sha>`: MCP por stdio.
+- `ghcr.io/arthursens/fitness-mcp-tunnel:<sha>`: MCP com túnel privado OpenAI.
+
+Para verificar uma publicação, substitua `<sha>` pelo commit desejado:
+
+```sh
+docker buildx imagetools inspect ghcr.io/arthursens/fitness-mcp:<sha>
+docker buildx imagetools inspect ghcr.io/arthursens/fitness-mcp-tunnel:<sha>
+```
+
+Para construir e executar localmente:
+
 ```sh
 docker compose build
 docker compose run --rm -T fitness doctor
