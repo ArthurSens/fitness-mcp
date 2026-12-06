@@ -11,7 +11,8 @@ esta versão ainda não contém skills de interpretação ou revisão fitness.
 
 ## Executar localmente
 
-Requer Go 1.26.5+. Python 3 é usado apenas pelo smoke test opcional e importador TACO.
+Requer Go 1.26.5+. Python 3 é usado apenas pelo smoke test, importador TACO e
+configurador de túnel no host; o servidor e a imagem não executam Python.
 
 ```sh
 make build
@@ -89,6 +90,16 @@ A imagem executa sem root, tem certificados CA e persiste dados no volume
 Para execução MCP stdio pelo cliente, use `docker compose -f /CAMINHO/fitness-mcp/compose.yaml run --rm -T fitness`.
 Não execute dois logins com a mesma sessão. O lock local serializa operações Garmin,
 incluindo renovação de tokens e progresso de escritas, entre processos deste servidor.
+
+### Conectar à OpenAI por túnel privado
+
+O plugin privado [Meu Fitness](https://chatgpt.com/plugins/plugin_asdk_app_6b15cad117cc8191a0daf9b045bfac39)
+usa um túnel próprio e a variante Docker `tunnel`. O serviço é iniciado com
+`bash scripts/tunnel.sh up --build -d`, tem reinício automático e diagnóstico
+em `http://127.0.0.1:8085/readyz`. Credenciais são montadas por referência fora da
+imagem; dados ficam no mesmo volume persistente do Fitness.
+
+Veja [configuração, autenticação Garmin no container e teste no ChatGPT](docs/tunnel.md).
 
 ## Ferramentas
 

@@ -1,7 +1,9 @@
 name: fitness-mcp
 services:
   fitness:
-    build: .
+    build:
+      context: .
+      target: stdio
     image: fitness-mcp:0.1.0
     stdin_open: true
     read_only: true

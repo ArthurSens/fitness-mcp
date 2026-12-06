@@ -8,3 +8,4 @@
 *.db
 .DS_Store
 /coverage.out
+.tunnel.env
