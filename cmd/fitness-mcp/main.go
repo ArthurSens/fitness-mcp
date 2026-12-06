@@ -66,13 +66,20 @@ func run() error {
 	if len(args) == 2 && args[0] == "garmin" && args[1] == "login" {
 		return login(ctx, garminDir, tokens)
 	}
+	if len(args) == 3 && args[0] == "garmin" && args[1] == "import-session" && args[2] == "--stdin" {
+		if err := garmin.ImportSession(ctx, garminDir, tokens, os.Stdin); err != nil {
+			return err
+		}
+		fmt.Fprintln(os.Stderr, "Sessão importada localmente. Execute doctor --garmin para validar na API.")
+		return nil
+	}
 	command := "serve"
 	if len(args) > 0 {
 		command = args[0]
 	}
 	checkGarmin := len(args) == 2 && args[0] == "doctor" && args[1] == "--garmin"
 	if (len(args) > 1 && !checkGarmin) || (command != "serve" && command != "doctor") {
-		return fmt.Errorf("uso: fitness-mcp [-env-file arquivo] [serve|doctor [--garmin]|garmin login]")
+		return fmt.Errorf("uso: fitness-mcp [-env-file arquivo] [serve|doctor [--garmin]|garmin login|garmin import-session --stdin]")
 	}
 	loc, err := time.LoadLocation(env("FITNESS_TIMEZONE", "America/Sao_Paulo"))
 	if err != nil {

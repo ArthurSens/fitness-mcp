@@ -55,6 +55,20 @@ tokens renováveis ficam em arquivo privado. Não há ferramenta MCP de login.
 para verificar autenticação, exibindo somente estado. `connection_status` não faz essa consulta.
 Uma sessão expirada não impede o módulo `diet` de funcionar.
 
+Se o login retornar HTTP 429, não repita tentativas em sequência. Uma sessão DI
+já autenticada pode ser importada explicitamente por stdin (formatos Python
+`di_token`/`di_refresh_token`/`di_client_id` e Barnes são aceitos):
+
+```sh
+./bin/fitness-mcp garmin import-session --stdin < /caminho/privado/sessao.json
+./bin/fitness-mcp doctor --garmin
+```
+
+A importação é offline, não imprime tokens e recusa sobrescrever uma sessão
+existente. Antes de transferir uma sessão, pare o processo de origem que a renova:
+dois processos com cópias do mesmo refresh token podem invalidar um ao outro.
+O uso de uma sessão real existente exige autorização explícita do operador.
+
 O cliente é `github.com/barnes-c/go-garminconnect` **v1.1.2**, API não oficial.
 Autenticação, renovação e escritas usam a biblioteca. Leituras usam caminhos fixos
 e o token do cliente, preservando JSON original e paginação sem perder campos dos
@@ -151,16 +165,20 @@ Totais representam apenas o que foi registrado. Veja [dados nutricionais](docs/n
 
 ## Migração dos projetos anteriores
 
-Os repositórios originais e seus serviços não são modificados. Para usar um diário
+O código dos repositórios originais é preservado. Ao transferir uma sessão Garmin,
+o serviço de origem deve permanecer parado. Para usar um diário
 existente, configure `DIET_DB_PATH` para o SQLite anterior ou faça uma cópia consistente
 com a API de backup do SQLite. Não copie apenas o `.sqlite` enquanto houver WAL ativo.
 O schema, IDs, versões e chaves do `diet-box-mcp` são preservados. Use um único serviço
 durante a transição para evitar duas conexões MCP registrando a mesma solicitação.
 
-Tokens Python têm formato diferente dos da Barnes. Faça um novo login local para o
-novo servidor. O journal Python também não é importado: antes da troca, conclua ou
+Tokens Python têm formato diferente dos da Barnes. Faça um novo login local ou
+uma importação explícita por `garmin import-session --stdin`, conforme acima.
+O journal Python também não é importado: antes da troca, conclua ou
 revise operações pendentes e não reenvie escritas antigas como novas operações.
-Nenhuma sessão ou base pessoal foi copiada durante a implementação.
+Nenhuma sessão ou base pessoal foi copiada durante a implementação inicial.
+Uma sessão Garmin pode ser transferida posteriormente com autorização explícita,
+usando o importador local e mantendo o processo de origem parado.
 
 ## Desenvolvimento e verificação
 
@@ -176,8 +194,9 @@ isolamento entre módulos, replay após reinício, escritas incertas e bytes/CRC
 O smoke test inicia o binário por stdio com diretório temporário, descobre as 25
 ferramentas e registra uma refeição sintética sem conta Garmin.
 
-Validação autenticada de login, saúde, treinos e medidas no Garmin permanece
-necessária antes de substituir o serviço Python em uso. Testes simulados não
-comprovam disponibilidade de endpoints na conta, nem entrega ao relógio.
+Autenticação, leitura paginada de sono, listagem de atividades e resumo de uma
+atividade foram verificados pela conexão Meu Fitness. Resultados e limites da
+verificação estão em [tunnel.md](docs/tunnel.md). Escritas de treinos/medidas e entrega
+ao relógio ainda precisam de validação real. Testes simulados não comprovam essas operações.
 
 Veja [origem do código e atribuições](docs/provenance.md).

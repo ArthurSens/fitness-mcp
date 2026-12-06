@@ -74,12 +74,26 @@ bash scripts/tunnel.sh run --rm -T --no-deps fitness local doctor --garmin
 
 O processo ativo e o login compartilham o lock do módulo Garmin no volume
 `fitness-mcp_fitness_data`. Sessões Python não são copiadas automaticamente.
+
+Em caso de limitação HTTP 429 durante o login, é possível importar uma sessão DI
+existente com autorização explícita. Primeiro pare o serviço de origem que renova
+essa sessão; depois envie seu arquivo privado diretamente por stdin, sem imprimir
+o conteúdo no terminal ou no chat:
+
+```sh
+bash scripts/tunnel.sh exec -T fitness fitness-mcp garmin import-session --stdin < /caminho/privado/garmin_tokens.json
+bash scripts/tunnel.sh exec -T fitness fitness-mcp doctor --garmin
+```
+
+O importador não altera o arquivo de origem e não sobrescreve sessão já existente
+no destino. Não mantenha duas cópias ativas renovando o mesmo refresh token.
+
 O diário alimentar também usa esse volume e funciona sem autenticação Garmin.
 Não remova o volume para preservar refeições, sessão e journal de escritas.
 
 Mantenha o Mac ligado, acordado e o Docker ativo. `restart: unless-stopped`
-retoma o serviço quando o Docker volta. Este repositório não modifica os
-serviços antigos nem adiciona o novo container à stack de monitoramento.
+retoma o serviço quando o Docker volta. O novo container não foi adicionado à
+stack de monitoramento. O Garmin antigo foi parado na migração autorizada abaixo.
 
 ## Teste pela OpenAI
 
@@ -93,7 +107,7 @@ Essas chamadas verificam transporte, descoberta e execução sem registrar
 refeições nem criar treinos ou medidas. Consultas Garmin autenticadas são uma
 etapa separada, depois do login local. O catálogo de exercícios é offline.
 
-### Verificação realizada em 06/12/2026
+### Verificação inicial em 06/12/2026
 
 - Container `fitness-mcp-fitness-1` saudável, `/readyz` retornando `ready`.
 - `tunnel-client doctor` retornou `RESULT ok`.
@@ -104,5 +118,23 @@ etapa separada, depois do login local. O catálogo de exercícios é offline.
 - Exercícios: Banded Squat e Banded Squat to Press.
 - Alimentação: Banana, prata, crua (`taco:182`).
 
-Nenhuma escrita ou consulta de saúde autenticada foi feita nesse teste. O login
-Garmin no novo volume é o próximo passo para testar dados reais da conta.
+Nenhuma escrita ou consulta de saúde autenticada foi feita nesse teste inicial.
+
+### Verificação autenticada em 06/12/2026
+
+O login novo recebeu HTTP 429. Com autorização explícita do operador, o container
+`home-monitoring-garmin-mcp-1` foi parado e sua sessão DI foi convertida por stdin
+para o volume privado do Fitness. O arquivo original foi preservado; nenhum token
+foi impresso ou incluído no repositório. Mantenha o container antigo parado para
+evitar renovação concorrente da mesma sessão.
+
+- `doctor --garmin` confirmou `garmin_authenticated=true`.
+- Pelo mesmo chat de teste, usando apenas Meu Fitness, a leitura de sono percorreu
+  três páginas até `next_start_date=null`.
+- A listagem de atividades respondeu e o resumo de uma atividade retornada foi
+  lido com `garmin_get_activity`, `section=summary`.
+- O container Fitness permaneceu em execução e o Garmin antigo, parado.
+
+Foram feitas somente leituras. Valores de saúde, identificadores de atividades e
+localização não são registrados aqui. Escritas Garmin e entrega ao relógio não
+foram validadas por esse teste.

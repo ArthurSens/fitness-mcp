@@ -47,7 +47,8 @@ a paginação de atividades na origem. Em HTTP 401, a rotação de tokens é del
 
 O formato de sessão da Barnes difere do Python. O journal Go usa fingerprint
 próprio e não interpreta fingerprints/journals Python. A mudança de servidor exige
-novo login e revisão das operações pendentes, conforme README.
+novo login ou importação explícita da sessão DI e revisão das operações pendentes,
+conforme README. O conversor é Go, offline e testa apenas credenciais fictícias.
 
 Testes automatizados não usam conta Garmin real. Endpoint implementado e teste
 simulado aprovado não comprovam suporte na conta/dispositivo do usuário.

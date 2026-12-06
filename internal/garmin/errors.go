@@ -42,7 +42,19 @@ func SafeError(err error) *Error {
 	case 401:
 		return failure("needs_login", "Execute fitness-mcp garmin login localmente.")
 	case 429:
-		return failure("rate_limited", "Garmin limitou as chamadas. Tente mais tarde.")
+		message := "Garmin limitou as chamadas (HTTP 429). Não repita o login em sequência."
+		var api *gc.APIError
+		if errors.As(err, &api) {
+			switch api.Path {
+			case "https://sso.garmin.com/mobile/api/login":
+				message += " Etapa: login SSO mobile."
+			case "https://sso.garmin.com/mobile/api/mfa/verifyCode":
+				message += " Etapa: verificação MFA."
+			case "https://diauth.garmin.com/di-oauth2-service/oauth/token":
+				message += " Etapa: emissão/renovação de tokens."
+			}
+		}
+		return failure("rate_limited", message)
 	}
 	if status >= 400 && status < 500 {
 		return &Error{Code: "garmin_rejected", Message: "Garmin recusou a operação.", Status: status}
