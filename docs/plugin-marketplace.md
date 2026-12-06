@@ -12,13 +12,12 @@ ChatGPT → plugin Meu Fitness
 
 ## Identidade e arquivos
 
-- `plugin.json`: pacote `dev-6b15cad117cc8191a0daf9b045bfac39`, nome técnico
-  obtido do manifesto exportado do Meu Fitness; o título permanece Meu Fitness.
+- `plugin.json`: pacote `fitness-mcp`, apresentado como Meu Fitness.
 - `.app.json`: referência ao app `asdk_app_6b15cad117cc8191a0daf9b045bfac39`,
   copiada da exportação existente. Não contém tokens nem recria a conexão.
 - `.agents/plugins/marketplace.json`: catálogo `arthursens-fitness`, com
-  `pluginId` apontando ao Meu Fitness existente para solicitar a migração de
-  gerenciamento ao GitHub, preservando sua identidade e audiência.
+  `pluginId` apontando ao pacote Git-managed já importado
+  (`Plugin_f06bfe71bd748191b770b125640847e9`).
 - `skills/fitness-review/SKILL.md`: revisão de um período.
 - `skills/fitness-log-meal/SKILL.md`: registro/correção de refeições.
 - `scripts/check_plugin.py`: valida identidade, referência ao app, ausência de
@@ -26,8 +25,17 @@ ChatGPT → plugin Meu Fitness
 
 A origem `./` no catálogo é relativa à raiz do repositório. A identidade
 `fitness-mcp` usada pelo servidor Go é independente do nome técnico do pacote.
-O pacote inicial de teste Fitness MCP 0.2.0 era outro plugin: não é o destino
-pretendido para as futuras atualizações do Meu Fitness.
+O pacote inicial Fitness MCP 0.2.0 foi atualizado para reunir as skills e a
+referência ao app Meu Fitness. É este pacote, com título Meu Fitness e origem
+GitHub, que deve ser instalado para usar ambos em conjunto.
+
+A página antiga `plugin_asdk_app_6b15cad117cc8191a0daf9b045bfac39` apresenta
+automaticamente a conexão como um plugin, mas não é um pacote editável. A
+tentativa documentada de migrá-la usando `pluginId` foi recusada pelo importador
+com “The requested existing plugin was not found”. O pacote GitHub reutiliza
+exatamente o mesmo app; não recria nem substitui a conexão, autenticação ou túnel.
+Os dois links de plugin são diferentes. A página antiga pode continuar mostrando
+somente o app; a página do pacote GitHub deve mostrar o app e as duas skills.
 
 Referências oficiais: [empacotamento](https://developers.openai.com/plugins/build/plugins),
 [referência ao app existente](https://learn.chatgpt.com/docs/enterprise/plugin-management#reference-an-existing-app-with-appjson)
