@@ -35,7 +35,15 @@ tentativa documentada de migrá-la usando `pluginId` foi recusada pelo importado
 com “The requested existing plugin was not found”. O pacote GitHub reutiliza
 exatamente o mesmo app; não recria nem substitui a conexão, autenticação ou túnel.
 Os dois links de plugin são diferentes. A página antiga pode continuar mostrando
-somente o app; a página do pacote GitHub deve mostrar o app e as duas skills.
+somente o app; use [Meu Fitness com skills](https://chatgpt.com/plugins/Plugin_f06bfe71bd748191b770b125640847e9)
+para o pacote completo. Não exclua nem desconecte o app original.
+
+Em 06/12/2026, a sincronização da versão 1.0.1 foi concluída com um pacote
+atualizado e zero falhas. O pacote foi instalado no ChatGPT; sua página mostrou
+`fitness-log-meal`, `fitness-review` e o app original como **Conectado**, sem
+indicação de uso exclusivo no desktop. O túnel local respondeu `ready` e
+`make check` passou. Isso verifica instalação, composição do pacote e prontidão
+do transporte; não comprova a seleção automática das skills ou escritas Garmin.
 
 Referências oficiais: [empacotamento](https://developers.openai.com/plugins/build/plugins),
 [referência ao app existente](https://learn.chatgpt.com/docs/enterprise/plugin-management#reference-an-existing-app-with-appjson)

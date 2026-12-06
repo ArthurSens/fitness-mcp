@@ -126,8 +126,9 @@ incluindo renovação de tokens e progresso de escritas, entre processos deste s
 
 ### Conectar à OpenAI por túnel privado
 
-O plugin privado [Meu Fitness](https://chatgpt.com/plugins/plugin_asdk_app_6b15cad117cc8191a0daf9b045bfac39)
-usa um túnel próprio e a variante Docker `tunnel`. O serviço é iniciado com
+O pacote [Meu Fitness com skills](https://chatgpt.com/plugins/Plugin_f06bfe71bd748191b770b125640847e9)
+é atualizado pelo GitHub e reutiliza o aplicativo Meu Fitness existente,
+conectado por túnel à variante Docker `tunnel`. O serviço é iniciado com
 `bash scripts/tunnel.sh up --build -d`, tem reinício automático e diagnóstico
 em `http://127.0.0.1:8085/readyz`. Credenciais são montadas por referência fora da
 imagem; dados ficam no mesmo volume persistente do Fitness.

@@ -12,7 +12,9 @@ Documentação oficial: https://developers.openai.com/api/docs/guides/secure-mcp
 - Túnel: `tunnel_6b15ca97082c8191beaafc0ce494f25c` (`Meu Fitness`).
 - Organização Platform: ArthurSens.
 - Workspace ChatGPT: Power of friendship.
-- Plugin privado: [Meu Fitness](https://chatgpt.com/plugins/plugin_asdk_app_6b15cad117cc8191a0daf9b045bfac39).
+- App/conexão original: [Meu Fitness](https://chatgpt.com/plugins/plugin_asdk_app_6b15cad117cc8191a0daf9b045bfac39).
+- Pacote com skills sincronizadas do GitHub: [Meu Fitness](https://chatgpt.com/plugins/Plugin_f06bfe71bd748191b770b125640847e9).
+  Reutiliza o app acima; veja [manutenção do pacote](plugin-marketplace.md).
 - Cliente oficial: v0.0.22, com SHA-256 verificado para amd64 e arm64 no Dockerfile.
 
 O ID do túnel não é credencial. A chave runtime permanece fora da imagem e do Git.
