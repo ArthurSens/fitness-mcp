@@ -102,6 +102,31 @@ func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
 	}
 	call("diet_delete_meal", map[string]any{"id": saved["id"], "expected_version": saved["version"]}, false)
 	call("diet_record_meal", args, true)
+	// Exercise the actual MCP schemas: native volume basis and omitted/null macros.
+	drink := call("diet_create_food", map[string]any{
+		"idempotency_key": "drink",
+		"food": map[string]any{"name": "Bebida sintética", "source": "Rótulo de teste",
+			"nutrition_basis": map[string]any{"quantity": 200, "unit": "ml",
+				"nutrients": map[string]any{"calories_kcal": 80, "protein_g": nil, "fiber_g": 0}}},
+	}, false)
+	drinkArgs := map[string]any{"idempotency_key": "drink-meal", "occurred_at": "2026-12-01T13:00:00-03:00",
+		"items": []any{map[string]any{"food_id": drink["id"], "quantity": 250, "unit": "ml"}}}
+	drinkMeal := call("diet_record_meal", drinkArgs, false)["meal"].(map[string]any)
+	drinkNutrients := drinkMeal["nutrients"].(map[string]any)
+	if drinkNutrients["calories_kcal"] != float64(100) || drinkNutrients["protein_g"] != nil || drinkNutrients["fiber_g"] != float64(0) {
+		t.Fatalf("nullable nutrients over MCP: %v", drinkMeal)
+	}
+	call("diet_record_meal", drinkArgs, false)
+	drinkTotals := call("diet_get_consumption_totals", map[string]any{"start_date": "2026-12-01", "end_date": "2026-12-01"}, false)
+	if drinkTotals["meal_count"] != float64(1) || drinkTotals["nutrients"].(map[string]any)["protein_g"] != nil {
+		t.Fatalf("partial totals over MCP: %v", drinkTotals)
+	}
+	call("diet_create_food", map[string]any{"idempotency_key": "no-calories", "food": map[string]any{
+		"name": "Inválido", "source": "Teste", "nutrition_basis": map[string]any{
+			"quantity": 200, "unit": "ml", "nutrients": map[string]any{"protein_g": 2}}}}, true)
+	drinkArgs["items"] = []any{map[string]any{"food_id": drink["id"], "quantity": 1, "unit": "L"}}
+	drinkArgs["idempotency_key"] = "invalid-unit"
+	call("diet_record_meal", drinkArgs, true)
 	for _, test := range []struct {
 		name string
 		args map[string]any

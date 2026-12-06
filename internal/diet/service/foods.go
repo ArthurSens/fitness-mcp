@@ -14,12 +14,14 @@ import (
 )
 
 type FoodInput struct {
-	Name        string         `json:"name" jsonschema:"Nome do alimento ou produto."`
-	Group       string         `json:"group,omitempty"`
-	Brand       string         `json:"brand,omitempty"`
-	Preparation string         `json:"preparation,omitempty" jsonschema:"Preparo correspondente aos valores, como cozido ou cru."`
-	Source      string         `json:"source" jsonschema:"Origem dos valores: rótulo informado pelo usuário, fabricante ou outra referência identificada. Não invente dados ausentes."`
-	Per100g     catalog.Values `json:"per_100g" jsonschema:"Os cinco valores são obrigatórios, finitos e não negativos, por 100 gramas. Converta porções em gramas proporcionalmente. Não trate ml como g sem conversão conhecida nem valores ausentes como zero."`
+	Name           string                  `json:"name" jsonschema:"Nome do alimento ou produto."`
+	Group          string                  `json:"group,omitempty"`
+	Brand          string                  `json:"brand,omitempty"`
+	Preparation    string                  `json:"preparation,omitempty" jsonschema:"Preparo correspondente aos valores, como cozido ou cru."`
+	Source         string                  `json:"source" jsonschema:"Origem dos valores: rótulo informado pelo usuário, fabricante ou outra referência identificada. Não invente dados ausentes."`
+	Per100g        catalog.Values          `json:"per_100g,omitempty" jsonschema:"Formato legado por 100 g. Use per_100g OU nutrition_basis. Calorias obrigatórias; demais nutrientes opcionais."`
+	NutritionBasis *catalog.NutritionBasis `json:"nutrition_basis,omitempty" jsonschema:"Base da fonte em qualquer quantidade positiva de g ou ml. Prefira este formato para novos cadastros."`
+	GramsPerML     *float64                `json:"grams_per_ml,omitempty" jsonschema:"Densidade opcional conhecida e documentada em source. Necessária apenas para converter g para ml ou vice-versa."`
 }
 
 type CreateFoodInput struct {
@@ -34,13 +36,17 @@ type UpdateFoodInput struct {
 }
 
 func (in FoodInput) validated() (catalog.Food, error) {
-	f := catalog.Food{Name: strings.TrimSpace(in.Name), Group: strings.TrimSpace(in.Group), Brand: strings.TrimSpace(in.Brand), Preparation: strings.TrimSpace(in.Preparation), Source: strings.TrimSpace(in.Source), Per100g: in.Per100g, Complete: true}
+	f := catalog.Food{Name: strings.TrimSpace(in.Name), Group: strings.TrimSpace(in.Group), Brand: strings.TrimSpace(in.Brand), Preparation: strings.TrimSpace(in.Preparation), Source: strings.TrimSpace(in.Source), Per100g: in.Per100g, NutritionBasis: in.NutritionBasis, GramsPerML: in.GramsPerML}
 	if f.Name == "" || len(f.Name) > 500 || len(f.Group) > 200 || len(f.Brand) > 200 || len(f.Preparation) > 500 || f.Source == "" || len(f.Source) > 2000 {
 		return catalog.Food{}, fmt.Errorf("nome e origem são obrigatórios; limites em bytes: nome/preparo 500, grupo/marca 200, origem 2000")
 	}
-	if !f.Per100g.Complete() || !f.Per100g.Nutrients().Valid() {
-		return catalog.Food{}, fmt.Errorf("informe os cinco nutrientes por 100 g, com valores finitos e não negativos; ausentes não são zero")
+	if err := f.Validate(); err != nil {
+		return catalog.Food{}, err
 	}
+	if f.Basis().Nutrients.Calories == nil {
+		return catalog.Food{}, fmt.Errorf("calorias são obrigatórias; demais nutrientes são opcionais e não negativos")
+	}
+	f.Complete = f.Basis().Nutrients.Complete()
 	return f, nil
 }
 

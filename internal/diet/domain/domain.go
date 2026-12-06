@@ -3,26 +3,66 @@ package domain
 import (
 	"fmt"
 	"math"
+	"slices"
 	"time"
 )
 
+// Nutrients keeps unknown values distinct from measured zero. In aggregates,
+// Partial lists nutrients whose values sum only the known contributions.
 type Nutrients struct {
-	Calories float64 `json:"calories_kcal"`
-	Protein  float64 `json:"protein_g"`
-	Carbs    float64 `json:"carbohydrates_g"`
-	Fat      float64 `json:"fat_g"`
-	Fiber    float64 `json:"fiber_g"`
+	Calories float64  `json:"calories_kcal"`
+	Protein  *float64 `json:"protein_g"`
+	Carbs    *float64 `json:"carbohydrates_g"`
+	Fat      *float64 `json:"fat_g"`
+	Fiber    *float64 `json:"fiber_g"`
+	Partial  []string `json:"partial_nutrients,omitempty"`
 }
 
+func Number(v float64) *float64 { return &v }
+
+// ZeroNutrients is the identity for an aggregate over zero records.
+func ZeroNutrients() Nutrients {
+	return Nutrients{Protein: Number(0), Carbs: Number(0), Fat: Number(0), Fiber: Number(0)}
+}
+func scale(v *float64, f float64) *float64 {
+	if v == nil {
+		return nil
+	}
+	return Number(*v * f)
+}
 func (n Nutrients) Scale(f float64) Nutrients {
-	return Nutrients{n.Calories * f, n.Protein * f, n.Carbs * f, n.Fat * f, n.Fiber * f}
+	return Nutrients{Calories: n.Calories * f, Protein: scale(n.Protein, f), Carbs: scale(n.Carbs, f), Fat: scale(n.Fat, f), Fiber: scale(n.Fiber, f), Partial: slices.Clone(n.Partial)}
 }
 func (n Nutrients) Add(o Nutrients) Nutrients {
-	return Nutrients{n.Calories + o.Calories, n.Protein + o.Protein, n.Carbs + o.Carbs, n.Fat + o.Fat, n.Fiber + o.Fiber}
+	out := Nutrients{Calories: n.Calories + o.Calories}
+	fields := []struct {
+		name string
+		a, b *float64
+		dest **float64
+	}{
+		{"protein_g", n.Protein, o.Protein, &out.Protein},
+		{"carbohydrates_g", n.Carbs, o.Carbs, &out.Carbs},
+		{"fat_g", n.Fat, o.Fat, &out.Fat},
+		{"fiber_g", n.Fiber, o.Fiber, &out.Fiber},
+	}
+	for _, f := range fields {
+		if f.a == nil || f.b == nil || slices.Contains(n.Partial, f.name) || slices.Contains(o.Partial, f.name) {
+			out.Partial = append(out.Partial, f.name)
+		}
+		switch {
+		case f.a != nil && f.b != nil:
+			*f.dest = Number(*f.a + *f.b)
+		case f.a != nil:
+			*f.dest = Number(*f.a)
+		case f.b != nil:
+			*f.dest = Number(*f.b)
+		}
+	}
+	return out
 }
 func (n Nutrients) Valid() bool {
-	for _, v := range []float64{n.Calories, n.Protein, n.Carbs, n.Fat, n.Fiber} {
-		if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+	for _, v := range []*float64{&n.Calories, n.Protein, n.Carbs, n.Fat, n.Fiber} {
+		if v != nil && (math.IsNaN(*v) || math.IsInf(*v, 0) || *v < 0) {
 			return false
 		}
 	}
@@ -30,14 +70,38 @@ func (n Nutrients) Valid() bool {
 }
 
 type ItemInput struct {
-	FoodID    string  `json:"food_id" jsonschema:"Identificador exato de search_foods. Não usar o nome do alimento."`
-	Grams     float64 `json:"grams" jsonschema:"Peso da parte comestível em gramas e no preparo correspondente ao alimento escolhido."`
-	Estimated bool    `json:"estimated,omitempty" jsonschema:"Indica que a quantidade foi estimada pelo usuário ou modelo."`
+	FoodID    string   `json:"food_id" jsonschema:"Identificador exato de search_foods. Não usar o nome do alimento."`
+	Grams     float64  `json:"grams,omitempty" jsonschema:"Campo legado: peso em g. Use grams OU quantity e unit, nunca ambos."`
+	Estimated bool     `json:"estimated,omitempty" jsonschema:"Indica que a quantidade foi estimada pelo usuário ou modelo."`
+	Quantity  *float64 `json:"quantity,omitempty" jsonschema:"Quantidade consumida na unidade g ou ml. Não informar junto de grams."`
+	Unit      string   `json:"unit,omitempty" jsonschema:"Unidade da quantidade: somente g ou ml."`
 }
+
+// Amount accepts the legacy grams input without silently converting ml to g.
+func (i ItemInput) Amount() (float64, string, error) {
+	if i.Quantity == nil {
+		if i.Unit != "" {
+			return 0, "", fmt.Errorf("unit exige quantity")
+		}
+		return i.Grams, "g", nil
+	}
+	if i.Grams != 0 {
+		return 0, "", fmt.Errorf("use grams OU quantity/unit")
+	}
+	if i.Unit != "g" && i.Unit != "ml" {
+		return 0, "", fmt.Errorf("unit deve ser g ou ml")
+	}
+	return *i.Quantity, i.Unit, nil
+}
+
 type Item struct {
 	FoodID                 string    `json:"food_id"`
 	Name                   string    `json:"name"`
-	Grams                  float64   `json:"grams"`
+	Grams                  float64   `json:"grams,omitempty"`
+	Quantity               float64   `json:"quantity,omitempty"`
+	Unit                   string    `json:"unit,omitempty"`
+	Source                 string    `json:"source,omitempty"`
+	FoodVersion            int       `json:"food_version,omitempty"`
 	Estimated              bool      `json:"estimated"`
 	Nutrients              Nutrients `json:"nutrients"`
 	TraceNutrients         []string  `json:"trace_nutrients,omitempty"`

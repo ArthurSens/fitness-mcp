@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS requests(key TEXT PRIMARY KEY,hash TEXT NOT NULL,meal
 		return nil, err
 	}
 	var version int
-	if err = db.QueryRow(`SELECT version FROM schema_version`).Scan(&version); err != nil || (version != 1 && version != 2) {
+	if err = db.QueryRow(`SELECT version FROM schema_version`).Scan(&version); err != nil || (version != 1 && version != 2 && version != 3) {
 		_ = db.Close()
 		return nil, fmt.Errorf("versão de banco incompatível")
 	}
@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS requests(key TEXT PRIMARY KEY,hash TEXT NOT NULL,meal
 	_, err = tx.Exec(`CREATE TABLE IF NOT EXISTS foods (
  id TEXT PRIMARY KEY, version INTEGER NOT NULL, body TEXT NOT NULL,
  request_key TEXT NOT NULL UNIQUE, request_hash TEXT NOT NULL);
- UPDATE schema_version SET version=2;`)
+ UPDATE schema_version SET version=3;`)
 	if err != nil {
 		_ = tx.Rollback()
 		_ = db.Close()
@@ -242,7 +242,7 @@ type Totals struct {
 }
 
 func (s *Store) Totals(ctx context.Context, start, end int64) (Totals, error) {
-	out := Totals{Storage: "local", Coverage: "Somente refeições registradas neste MCP; não inclui registros externos nem comprova que todas as refeições foram informadas."}
+	out := Totals{Nutrients: domain.ZeroNutrients(), Storage: "local", Coverage: "Somente refeições registradas neste MCP; não inclui registros externos nem comprova que todas as refeições foram informadas."}
 	rows, err := s.db.QueryContext(ctx, `SELECT body FROM meals WHERE occurred_at>=? AND occurred_at<?`, start, end)
 	if err != nil {
 		return out, err
@@ -258,7 +258,11 @@ func (s *Store) Totals(ctx context.Context, start, end int64) (Totals, error) {
 			return out, e
 		}
 		out.Meals++
-		out.Nutrients = out.Nutrients.Add(m.Nutrients)
+		if out.Meals == 1 {
+			out.Nutrients = m.Nutrients
+		} else {
+			out.Nutrients = out.Nutrients.Add(m.Nutrients)
+		}
 		for _, i := range m.Items {
 			if i.Estimated {
 				out.EstimatedMeals++

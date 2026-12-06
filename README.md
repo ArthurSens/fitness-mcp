@@ -7,13 +7,14 @@ Servidor MCP pessoal **inteiramente em Go**, com uma conexão e dois módulos:
 
 Um processo, um binário e uma imagem Docker. Ferramentas têm prefixos `garmin_` e `diet_`.
 Não há gateway ou processo Python em execução. O pacote Meu Fitness inclui skills para
-revisar um período e registrar/corrigir refeições, com catálogo versionado em
+registrar, corrigir e repetir refeições com resumo visual do dia, com catálogo versionado em
 `.agents/plugins/marketplace.json`. Veja [marketplace, instalação e atualização](docs/plugin-marketplace.md).
 
 ## Executar localmente
 
-Requer Go 1.26.5+. Python 3 é usado apenas pelo smoke test, importador TACO e
-configurador de túnel no host; o servidor e a imagem não executam Python.
+Requer Go 1.26.5+. Python 3 é usado pelo smoke test, importador TACO e
+configurador de túnel no host. A skill também oferece um renderizador opcional
+com Python/Matplotlib no cliente; o servidor e a imagem não executam Python.
 
 ```sh
 make build
@@ -141,8 +142,8 @@ Veja [configuração, autenticação Garmin no container e teste no ChatGPT](doc
 | --- | --- |
 | `connection_status` | Estado local do SQLite, catálogo e presença da sessão Garmin |
 | `diet_search_foods` | Busca TACO, catálogo adicional e alimentos cadastrados |
-| `diet_create_food` / `diet_update_food` | Cadastro/correção de alimentos por 100 g |
-| `diet_record_meal` | Registra alimentos e gramas; calcula nutrientes no servidor |
+| `diet_create_food` / `diet_update_food` | Cadastro/correção por base nutricional em g ou ml |
+| `diet_record_meal` | Registra alimentos em g/ml; calcula nutrientes no servidor |
 | `diet_list_meals` | Consulta refeições, IDs e versões; siga `next_offset` |
 | `diet_update_meal` / `diet_delete_meal` | Corrige/exclui com `expected_version` |
 | `diet_get_consumption_totals` | Totais de todos os registros no período, sem limite de página |

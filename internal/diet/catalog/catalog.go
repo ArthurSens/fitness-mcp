@@ -18,33 +18,47 @@ var bundled []byte
 
 type Values struct {
 	Calories *float64 `json:"calories_kcal"`
-	Protein  *float64 `json:"protein_g"`
-	Carbs    *float64 `json:"carbohydrates_g"`
-	Fat      *float64 `json:"fat_g"`
-	Fiber    *float64 `json:"fiber_g"`
+	Protein  *float64 `json:"protein_g,omitempty"`
+	Carbs    *float64 `json:"carbohydrates_g,omitempty"`
+	Fat      *float64 `json:"fat_g,omitempty"`
+	Fiber    *float64 `json:"fiber_g,omitempty"`
 }
 
 func (v Values) Complete() bool {
 	return v.Calories != nil && v.Protein != nil && v.Carbs != nil && v.Fat != nil && v.Fiber != nil
 }
 func (v Values) Nutrients() domain.Nutrients {
-	return domain.Nutrients{Calories: *v.Calories, Protein: *v.Protein, Carbs: *v.Carbs, Fat: *v.Fat, Fiber: *v.Fiber}
+	return domain.Nutrients{Calories: *v.Calories, Protein: v.Protein, Carbs: v.Carbs, Fat: v.Fat, Fiber: v.Fiber}
+}
+
+// NutritionBasis preserves the actual quantity and unit printed by the source.
+type NutritionBasis struct {
+	Quantity  float64 `json:"quantity" jsonschema:"Quantidade positiva de referência dos nutrientes, como 30 ou 200."`
+	Unit      string  `json:"unit" jsonschema:"Unidade da base nutricional: somente g ou ml."`
+	Nutrients Values  `json:"nutrients" jsonschema:"Calorias obrigatórias. Proteínas, carboidratos, gorduras e fibras opcionais; ausente não é zero."`
+}
+
+func (b NutritionBasis) Valid() bool {
+	return b.Quantity > 0 && (domain.Nutrients{Calories: b.Quantity}).Valid() &&
+		(b.Unit == "g" || b.Unit == "ml") && b.Nutrients.Calories != nil && b.Nutrients.Nutrients().Valid()
 }
 
 type Food struct {
-	Brand                  string   `json:"brand,omitempty"`
-	Preparation            string   `json:"preparation,omitempty"`
-	Source                 string   `json:"source,omitempty"`
-	Version                int      `json:"version,omitempty"`
-	CreatedAt              string   `json:"created_at,omitempty"`
-	UpdatedAt              string   `json:"updated_at,omitempty"`
-	ID                     string   `json:"id"`
-	Name                   string   `json:"name"`
-	Group                  string   `json:"group"`
-	Per100g                Values   `json:"per_100g"`
-	TraceNutrients         []string `json:"trace_nutrients,omitempty"`
-	NotApplicableNutrients []string `json:"not_applicable_nutrients,omitempty"`
-	Complete               bool     `json:"complete"`
+	Brand                  string          `json:"brand,omitempty"`
+	Preparation            string          `json:"preparation,omitempty"`
+	Source                 string          `json:"source,omitempty"`
+	Version                int             `json:"version,omitempty"`
+	CreatedAt              string          `json:"created_at,omitempty"`
+	UpdatedAt              string          `json:"updated_at,omitempty"`
+	ID                     string          `json:"id"`
+	Name                   string          `json:"name"`
+	Group                  string          `json:"group"`
+	Per100g                Values          `json:"per_100g"`
+	TraceNutrients         []string        `json:"trace_nutrients,omitempty"`
+	NotApplicableNutrients []string        `json:"not_applicable_nutrients,omitempty"`
+	Complete               bool            `json:"complete"`
+	NutritionBasis         *NutritionBasis `json:"nutrition_basis,omitempty"`
+	GramsPerML             *float64        `json:"grams_per_ml,omitempty"`
 }
 type Catalog struct {
 	foods []Food
@@ -80,12 +94,10 @@ func New(extraPath string) (*Catalog, error) {
 		if _, ok := c.byID[f.ID]; ok {
 			return nil, fmt.Errorf("ID duplicado no catálogo: %s", f.ID)
 		}
-		f.Complete = f.Per100g.Complete()
-		for _, p := range []*float64{f.Per100g.Calories, f.Per100g.Protein, f.Per100g.Carbs, f.Per100g.Fat, f.Per100g.Fiber} {
-			if p != nil && !(domain.Nutrients{Calories: *p}).Valid() {
-				return nil, fmt.Errorf("nutriente inválido no catálogo: %s", f.ID)
-			}
+		if err := f.Validate(); err != nil {
+			return nil, err
 		}
+		f.Complete = f.Basis().Nutrients.Complete()
 		c.foods = append(c.foods, f)
 		c.byID[f.ID] = f
 	}
@@ -156,6 +168,32 @@ func (c *Catalog) Search(query string, limit int) (SearchResult, error) {
 	}
 	return SearchResult{found, total, total > limit}, nil
 }
+
+// Basis falls back to the legacy per_100g representation without rewriting history.
+func (f Food) Basis() NutritionBasis {
+	if f.NutritionBasis != nil {
+		return *f.NutritionBasis
+	}
+	return NutritionBasis{Quantity: 100, Unit: "g", Nutrients: f.Per100g}
+}
+func (f Food) Validate() error {
+	b := f.Basis()
+	if f.NutritionBasis != nil && (!b.Valid() || hasValues(f.Per100g)) {
+		return fmt.Errorf("nutrition_basis inválida ou conflitante com per_100g: %s", f.ID)
+	}
+	for _, v := range []*float64{b.Nutrients.Calories, b.Nutrients.Protein, b.Nutrients.Carbs, b.Nutrients.Fat, b.Nutrients.Fiber} {
+		if v != nil && !(domain.Nutrients{Calories: *v}).Valid() {
+			return fmt.Errorf("nutriente inválido: %s", f.ID)
+		}
+	}
+	if f.GramsPerML != nil && (*f.GramsPerML <= 0 || !(domain.Nutrients{Calories: *f.GramsPerML}).Valid()) {
+		return fmt.Errorf("grams_per_ml deve ser positivo e finito")
+	}
+	return nil
+}
+func hasValues(v Values) bool {
+	return v.Calories != nil || v.Protein != nil || v.Carbs != nil || v.Fat != nil || v.Fiber != nil
+}
 func (c *Catalog) Calculate(input []domain.ItemInput) ([]domain.Item, domain.Nutrients, error) {
 	if len(input) < 1 || len(input) > 100 {
 		return nil, domain.Nutrients{}, fmt.Errorf("items deve conter de 1 a 100 alimentos")
@@ -163,21 +201,74 @@ func (c *Catalog) Calculate(input []domain.ItemInput) ([]domain.Item, domain.Nut
 	items := make([]domain.Item, 0, len(input))
 	var total domain.Nutrients
 	for _, i := range input {
-		if i.Grams <= 0 || i.Grams > 10000 || !(domain.Nutrients{Calories: i.Grams}).Valid() {
-			return nil, total, fmt.Errorf("grams deve ser maior que zero e no máximo 10000")
+		quantity, unit, err := i.Amount()
+		if err != nil {
+			return nil, total, err
+		}
+		if quantity <= 0 || quantity > 10000 || !(domain.Nutrients{Calories: quantity}).Valid() {
+			return nil, total, fmt.Errorf("quantidade deve ser positiva, finita e no máximo 10000 g ou ml")
 		}
 		f, ok := c.byID[i.FoodID]
 		if !ok {
 			return nil, total, fmt.Errorf("food_id desconhecido: %s; use search_foods", i.FoodID)
 		}
-		if !f.Complete {
-			return nil, total, fmt.Errorf("alimento %s tem nutrientes indisponíveis; não serão assumidos como zero", i.FoodID)
+		b := f.Basis()
+		if b.Nutrients.Calories == nil {
+			return nil, total, fmt.Errorf("alimento %s não informa calorias", f.ID)
 		}
-		n := f.Per100g.Nutrients().Scale(i.Grams / 100)
-		items = append(items, domain.Item{FoodID: f.ID, Name: f.Name, Grams: i.Grams, Estimated: i.Estimated, Nutrients: n, TraceNutrients: f.TraceNutrients, NotApplicableNutrients: f.NotApplicableNutrients})
-		total = total.Add(n)
+		basisQuantity := quantity
+		if unit != b.Unit {
+			if f.GramsPerML == nil {
+				return nil, total, fmt.Errorf("conversão entre g e ml exige grams_per_ml conhecido para %s", f.ID)
+			}
+			if unit == "ml" {
+				basisQuantity *= *f.GramsPerML
+			} else {
+				basisQuantity /= *f.GramsPerML
+			}
+		}
+		n := b.Nutrients.Nutrients().Scale(basisQuantity / b.Quantity)
+		if !n.Valid() {
+			return nil, total, fmt.Errorf("cálculo nutricional fora dos limites")
+		}
+		item := domain.Item{FoodID: f.ID, Name: f.Name, Quantity: quantity, Unit: unit, Estimated: i.Estimated, Nutrients: n, Source: f.Source, FoodVersion: f.Version, TraceNutrients: f.TraceNutrients, NotApplicableNutrients: f.NotApplicableNutrients}
+		if unit == "g" {
+			item.Grams = quantity
+		}
+		if f.Source == "" && strings.HasPrefix(f.ID, "taco:") {
+			item.Source = "TACO, 4ª edição, NEPA/Unicamp, 2011; " + f.ID
+		}
+		if len(items) == 0 {
+			total = n
+		} else {
+			total = total.Add(n)
+		}
+		items = append(items, item)
+		if !total.Valid() {
+			return nil, total, fmt.Errorf("total nutricional fora dos limites")
+		}
 	}
+	// Even one incomplete item must flag an incomplete aggregate.
+	total = markPartial(total)
 	return items, total, nil
+}
+func markPartial(n domain.Nutrients) domain.Nutrients {
+	// Adding a zero contribution flags unknown fields while keeping them null.
+	zero := domain.ZeroNutrients()
+	out := n.Add(zero)
+	if n.Protein == nil {
+		out.Protein = nil
+	}
+	if n.Carbs == nil {
+		out.Carbs = nil
+	}
+	if n.Fat == nil {
+		out.Fat = nil
+	}
+	if n.Fiber == nil {
+		out.Fiber = nil
+	}
+	return out
 }
 
 // WithFoods returns a request-local view. The bundled catalog is never mutated.
@@ -190,7 +281,10 @@ func (c *Catalog) WithFoods(extra []Food) (*Catalog, error) {
 		if _, exists := out.byID[f.ID]; exists {
 			return nil, fmt.Errorf("ID duplicado no catálogo: %s", f.ID)
 		}
-		f.Complete = f.Per100g.Complete()
+		if err := f.Validate(); err != nil {
+			return nil, err
+		}
+		f.Complete = f.Basis().Nutrients.Complete()
 		out.foods = append(out.foods, f)
 		out.byID[f.ID] = f
 	}

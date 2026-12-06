@@ -18,8 +18,8 @@ ChatGPT → plugin Meu Fitness
 - `.agents/plugins/marketplace.json`: catálogo `arthursens-fitness`, com
   `pluginId` apontando ao pacote Git-managed já importado
   (`Plugin_f06bfe71bd748191b770b125640847e9`).
-- `skills/fitness-review/SKILL.md`: revisão de um período.
-- `skills/fitness-log-meal/SKILL.md`: registro/correção de refeições.
+- `skills/fitness-log-meal/SKILL.md`: registro/correção/exclusão/repetição de refeições,
+  cadastro por rótulo ou fonte e resumo visual com Garmin.
 - `scripts/check_plugin.py`: valida identidade, referência ao app, ausência de
   nova conexão MCP e nomes de ferramentas usados pelas skills.
 
@@ -77,7 +77,7 @@ skill pelo modelo; avalie também os cenários abaixo.
    **Admin → Marketplaces → arthursens/fitness-mcp → Sincronizar agora** antecipa
    a verificação.
 5. Confira a revisão sincronizada, o relatório e a página do **Meu Fitness**,
-   incluindo ambas as skills e o aplicativo existente. Abra um novo chat para
+   incluindo as skills presentes no pacote e o aplicativo existente. Abra um novo chat para
    validar descoberta e uma consulta de leitura.
 
 Push de uma skill não reinicia o servidor. Sincronizar o marketplace não faz
@@ -100,3 +100,17 @@ Não publique sessões, `.env`, bancos ou chaves. Não edite o cache do cliente.
 | Repetir um registro após falha | Reutilizar chave e conteúdo, sem duplicar automaticamente |
 | Corrigir apenas horário de refeição | Preservar itens e snapshot nutricional |
 | Revisar treino prescrito | Não tratar agenda como treino realizado nem alterar Garmin |
+
+## Registro de refeições — versão 1.1.0
+
+A skill aceita mídia combinada, esclarece duplicações e confirma quantidades
+estimadas em uma única rodada. O servidor aceita bases variáveis e consumo em
+g/ml, calorias obrigatórias e nutrientes opcionais com totais parciais explícitos.
+O resumo inclui fibras, totais do dia e saldo parcial com o gasto total Garmin.
+O renderizador opcional da skill usa Matplotlib no cliente, nunca no servidor.
+
+Esta alteração precisa de **servidor atualizado antes da sincronização da skill**.
+Além dos checks Go, valide o pacote e cenários de rótulo por 200 ml, nutriente
+indisponível, conversão sem densidade, sequência de fotos ambígua, duplicação de
+retry e Garmin indisponível. Dados reais e sincronização remota não são cobertos
+pelos testes locais.

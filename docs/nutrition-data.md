@@ -30,10 +30,70 @@ Os números usam a precisão publicada: kcal inteiras e gramas com uma casa deci
 
 A energia vem da coluna kcal. Fibras não são somadas novamente ao carboidrato e não se calcula energia a partir da soma dos macros.
 
-O catálogo opcional adicional permite produtos de marca e suplementos com IDs `custom:`. Cada alimento deve ter `id`, `name`, `group` opcional e `per_100g` com os cinco valores numéricos não negativos. O modelo escolhe preparo e quantidade em gramas comestíveis. A precisão aritmética não transforma uma quantidade estimada em medição.
+## Bases e unidades
+
+O catálogo opcional adicional permite alimentos com IDs `custom:`. Cada alimento
+precisa de `id`, `name` e uma base nutricional. O formato legado `per_100g`
+continua válido. O novo `nutrition_basis` preserva a referência da fonte:
+
+```json
+{
+  "quantity": 200,
+  "unit": "ml",
+  "nutrients": {"calories_kcal": 100, "protein_g": 4, "fiber_g": 0}
+}
+```
+
+A base aceita qualquer quantidade positiva e finita em **g ou ml**, sem exigir
+normalização para 100 g. Calorias são obrigatórias em cadastros e consumo;
+proteínas, carboidratos, gorduras e fibras são opcionais. Não informe as duas
+bases simultaneamente. A TACO incorporada mantém sua base original por 100 g;
+entradas sem calorias continuam pesquisáveis, mas não podem ser consumidas.
+
+Os itens de refeições aceitam `quantity` e `unit` (`g` ou `ml`); o campo legado
+`grams` também é aceito, isoladamente. Não se aceitam unidades, colheres, kg ou L
+no protocolo: o cliente resolve para g/ml. Quantidades devem ser positivas,
+finitas e de até 10000 por item. A unidade apresentada e a origem dos nutrientes
+são preservadas no snapshot. Conversão entre g e ml exige `grams_per_ml`
+positivo e finito, com origem conhecida documentada em `source`; não se presume
+que 1 ml = 1 g. Estimativas de quantidade são marcadas `estimated`.
+
+## Valores desconhecidos e somas
+
+Nutrientes opcionais ausentes permanecem `null` nos itens e snapshots, não zero.
+Totais de refeições/dias somam contribuições conhecidas e listam os campos
+incompletos em `partial_nutrients`. Quando todas as contribuições de um nutriente
+são desconhecidas, o total permanece `null`. Um zero explicitamente informado
+continua sendo zero. Em um dia sem registros os totais são zero, sem inferir que
+não houve consumo. Calorias completas não tornam os macros completos.
 
 ## Alimentos cadastrados pelo MCP
 
-`diet_create_food` e `diet_update_food` persistem alimentos personalizados no SQLite local, separados da TACO e do arquivo adicional. Cada cadastro tem ID `custom:<uuid>`, versão, origem textual dos valores, datas e os cinco nutrientes por 100 g. A busca e o cálculo combinam todas as fontes a cada chamada, sem reiniciar. Esses valores não herdam a atribuição à TACO. Não há integração externa de busca/importação nesta versão.
+`diet_create_food` e `diet_update_food` persistem alimentos personalizados no
+SQLite local, separados da TACO e do arquivo adicional. Cada cadastro tem ID
+`custom:<uuid>`, versão, origem, datas e base nutricional. A busca e o cálculo
+combinam as fontes a cada chamada. `complete=false` informa nutrientes ausentes,
+mas não bloqueia refeições que tenham calorias. Esses valores não herdam a
+atribuição à TACO.
 
-A correção exige a versão atual e não modifica refeições salvas. Um recálculo explícito dos itens de uma refeição usa o cadastro atual. Dados ausentes são recusados no cadastro; zero deve ser fornecido explicitamente quando conhecido.
+A skill pesquisa no catálogo existente, depois na
+[TBCA](https://www.tbca.net.br/base-dados/composicao_alimentos.php) e no
+[USDA FoodData Central](https://fdc.nal.usda.gov/) para alimentos naturais.
+Para industrializados, usa rótulo e fabricante oficial. A pesquisa é feita
+pelo cliente, que cadastra os dados e sua fonte no MCP; o servidor não navega
+nem importa dados automaticamente da internet.
+
+A correção exige versão atual e não modifica refeições salvas. Um recálculo
+explícito dos itens usa o catálogo atual. Alterar apenas notas/horário preserva
+o snapshot, inclusive valores desconhecidos. As chaves de idempotência e os
+registros antigos são preservados.
+
+## Atualização do armazenamento
+
+O servidor atualiza o marcador do schema para **3**, preservando os corpos JSON,
+IDs e hashes existentes. Os novos campos usam as tabelas JSON existentes; não
+reescrevem o histórico. O marcador impede que uma versão antiga do servidor
+reabra a base e interprete ml ou nutrientes desconhecidos incorretamente.
+Pare o servidor antigo antes de atualizar; para voltar a uma versão anterior,
+restaure um backup consistente anterior à atualização em vez de rebaixar o marcador.
+Os testes usam apenas bases temporárias, sem abrir o diário pessoal.

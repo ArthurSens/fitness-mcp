@@ -117,7 +117,7 @@ func TestFoodValidation(t *testing.T) {
 	for _, change := range []func(*FoodInput){
 		func(f *FoodInput) { f.Name = " " },
 		func(f *FoodInput) { f.Source = " " },
-		func(f *FoodInput) { f.Per100g.Fiber = nil },
+		func(f *FoodInput) { f.Per100g.Calories = nil },
 		func(f *FoodInput) { n := -1.0; f.Per100g.Protein = &n },
 		func(f *FoodInput) { n := math.NaN(); f.Per100g.Calories = &n },
 		func(f *FoodInput) { n := math.Inf(1); f.Per100g.Calories = &n },
