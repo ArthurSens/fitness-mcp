@@ -10,12 +10,14 @@ RUN case "$TARGETARCH" in \
     curl -fsSL --retry 3 "https://github.com/openai/tunnel-client/releases/download/v0.0.22/tunnel-client-v0.0.22-linux-${TARGETARCH}.zip" -o client.zip && \
     echo "$sha  client.zip" | sha256sum -c - && unzip client.zip
 
-FROM golang:1.26.5-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.26.5-alpine AS build
+ARG TARGETOS
+ARG TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /fitness-mcp ./cmd/fitness-mcp
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags='-s -w' -o /fitness-mcp ./cmd/fitness-mcp
 
 FROM alpine:3.23 AS runtime
 RUN apk add --no-cache ca-certificates && addgroup -g 1000 fitness && adduser -D -u 1000 -G fitness fitness && mkdir /data && chown fitness:fitness /data
