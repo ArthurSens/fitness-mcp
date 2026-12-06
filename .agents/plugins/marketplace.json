@@ -3,10 +3,11 @@
   "interface": {"displayName": "Arthur Sens · Fitness"},
   "plugins": [
     {
-      "name": "fitness-mcp",
+      "name": "dev-6b15cad117cc8191a0daf9b045bfac39",
+      "pluginId": "plugin_asdk_app_6b15cad117cc8191a0daf9b045bfac39",
       "source": {"source": "local", "path": "./"},
       "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
-      "category": "Productivity"
+      "category": "Other"
     }
   ]
 }

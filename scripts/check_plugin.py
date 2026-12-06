@@ -8,6 +8,9 @@ import sys
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+APP_ID = "asdk_app_6b15cad117cc8191a0daf9b045bfac39"
+PLUGIN_ID = "plugin_" + APP_ID
+PACKAGE_NAME = "dev-6b15cad117cc8191a0daf9b045bfac39"
 
 
 def require(condition, message):
@@ -19,6 +22,7 @@ def check():
     manifest = json.loads((ROOT / "plugin.json").read_text())
     require(manifest.get("$schema") ==
             "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", "plugin schema")
+    require(manifest["name"] == PACKAGE_NAME, "existing Meu Fitness identity changed")
     require(re.fullmatch(r"\d+\.\d+\.\d+", manifest["version"]), "plugin version")
     interface = manifest["extensions"]["com.openai"]["interface"]
     require(0 < len(interface["shortDescription"]) <= 30, "plugin subtitle length")
@@ -36,13 +40,18 @@ def check():
         require(path.is_relative_to(ROOT), "source outside marketplace")
         package = json.loads((path / "plugin.json").read_text())
         require(package["name"] == entry["name"], "marketplace/plugin identity mismatch")
+        require(entry["pluginId"] == PLUGIN_ID, "marketplace must target existing Meu Fitness")
         require(entry["policy"]["installation"] == "AVAILABLE", "install policy")
         require(entry["policy"]["authentication"] == "ON_INSTALL", "auth policy")
         require(entry["category"] == interface["category"], "category mismatch")
 
-    mcp = json.loads((ROOT / "mcp.json").read_text())
-    require(mcp["mcpServers"]["fitness"]["command"] ==
-            "${PLUGIN_ROOT}/bin/fitness-mcp", "unexpected local MCP entrypoint")
+    openai = manifest["extensions"]["com.openai"]
+    require(openai["apps"] == "./.app.json", "missing existing app reference")
+    apps = json.loads((ROOT / ".app.json").read_text())["apps"]
+    require(apps == {PACKAGE_NAME: {"id": APP_ID}}, "existing tunnel app binding changed")
+    require(not any((ROOT / name).exists() for name in ("mcp.json", ".mcp.json")),
+            "marketplace package must reuse existing app, not start another MCP server")
+    require("mcpServers" not in openai, "unexpected inline MCP connection")
     tools = {"connection_status"}
     tools.update("garmin_" + item["name"] for item in
                  json.loads((ROOT / "internal/garmin/assets/tools.json").read_text()))

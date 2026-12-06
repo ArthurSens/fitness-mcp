@@ -6,7 +6,7 @@ Servidor MCP pessoal **inteiramente em Go**, com uma conexão e dois módulos:
 - **diet:** catálogo de alimentos e diário de refeições em SQLite local, com cálculo de calorias, proteínas, carboidratos, gorduras e fibras. Sem integração Dietbox.
 
 Um processo, um binário e uma imagem Docker. Ferramentas têm prefixos `garmin_` e `diet_`.
-Não há gateway ou processo Python em execução. O plugin local inclui skills para
+Não há gateway ou processo Python em execução. O pacote Meu Fitness inclui skills para
 revisar um período e registrar/corrigir refeições, com catálogo versionado em
 `.agents/plugins/marketplace.json`. Veja [marketplace, instalação e atualização](docs/plugin-marketplace.md).
 
@@ -87,9 +87,11 @@ modelos tipados. Nenhuma ferramenta aceita URL ou endpoint arbitrário.
 }
 ```
 
-`plugin.json` e `mcp.json` permitem carregar o repositório em clientes compatíveis
-com plugins locais depois de `make build`. Configurar esta conexão não troca os
-túneis ou containers dos projetos anteriores.
+O exemplo acima conecta diretamente ao binário por stdio, após `make build`.
+O plugin distribuído pelo marketplace usa `plugin.json`, `.app.json` e `skills/`
+para reunir as skills com o aplicativo Meu Fitness já conectado pelo túnel.
+Ele não inicia outro binário nem distribui credenciais. Veja
+[configuração e atualização do plugin](docs/plugin-marketplace.md).
 
 ## Docker
 

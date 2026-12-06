@@ -1,19 +1,19 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "fitness-mcp",
-  "version": "0.2.0",
-  "description": "Garmin Connect, diário alimentar local e skills para revisão e registro fitness.",
+  "name": "dev-6b15cad117cc8191a0daf9b045bfac39",
+  "version": "1.0.1",
+  "description": "Garmin Connect e diário alimentar local: treinos, atividades, medidas, alimentos, refeições, calorias e macronutrientes.",
   "author": {"name": "Arthur Sens"},
   "repository": "https://github.com/ArthurSens/fitness-mcp",
   "extensions": {
     "com.openai": {
+      "apps": "./.app.json",
       "interface": {
-        "displayName": "Fitness MCP",
+        "displayName": "Meu Fitness",
         "shortDescription": "Rotinas Garmin e alimentação",
         "developerName": "Arthur Sens",
-        "category": "Productivity",
-        "capabilities": ["Read", "Write"],
-        "defaultPrompt": "Revise meus últimos sete dias completos de atividades, sono e alimentação registrada."
+        "category": "Other",
+        "capabilities": []
       }
     }
   }

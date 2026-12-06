@@ -1,25 +1,39 @@
-# Marketplace e skills do Fitness MCP
+# Meu Fitness: servidor local e skills no GitHub
 
-Este repositório é a fonte de código, skills e catálogo local. O formato segue a
-[documentação de empacotamento da OpenAI](https://developers.openai.com/plugins/build/plugins).
-Não é uma publicação no diretório público, nem uma atualização do plugin privado
-Meu Fitness conectado por túnel.
+O mesmo repositório contém o servidor Go e as skills. O pacote do marketplace
+referencia o aplicativo **Meu Fitness** existente, conectado ao servidor local
+pelo Secure MCP Tunnel. Não inicia um segundo MCP por stdio no cliente.
 
 ```text
-.agents/plugins/marketplace.json    Catálogo arthursens-fitness
-plugin.json                         Identidade e versão do pacote
-mcp.json                            Conexão stdio ao binário local
-skills/
-  fitness-review/SKILL.md            Revisão de um período
-  fitness-log-meal/SKILL.md          Registro/correção de refeições
-scripts/check_plugin.py             Validação de catálogo, skills e ferramentas
+ChatGPT → plugin Meu Fitness
+          ├── skills/ vindas do GitHub
+          └── aplicativo existente → túnel → servidor Go no container local
 ```
 
-O catálogo começa com um plugin, `fitness-mcp`, cuja origem `./` é relativa à
-raiz do repositório, não à pasta `.agents/plugins/`. Outros plugins podem ser
-adicionados como novas entradas quando existirem pacotes utilizáveis.
+## Identidade e arquivos
 
-## Validar e experimentar localmente
+- `plugin.json`: pacote `dev-6b15cad117cc8191a0daf9b045bfac39`, nome técnico
+  obtido do manifesto exportado do Meu Fitness; o título permanece Meu Fitness.
+- `.app.json`: referência ao app `asdk_app_6b15cad117cc8191a0daf9b045bfac39`,
+  copiada da exportação existente. Não contém tokens nem recria a conexão.
+- `.agents/plugins/marketplace.json`: catálogo `arthursens-fitness`, com
+  `pluginId` apontando ao Meu Fitness existente para solicitar a migração de
+  gerenciamento ao GitHub, preservando sua identidade e audiência.
+- `skills/fitness-review/SKILL.md`: revisão de um período.
+- `skills/fitness-log-meal/SKILL.md`: registro/correção de refeições.
+- `scripts/check_plugin.py`: valida identidade, referência ao app, ausência de
+  nova conexão MCP e nomes de ferramentas usados pelas skills.
+
+A origem `./` no catálogo é relativa à raiz do repositório. A identidade
+`fitness-mcp` usada pelo servidor Go é independente do nome técnico do pacote.
+O pacote inicial de teste Fitness MCP 0.2.0 era outro plugin: não é o destino
+pretendido para as futuras atualizações do Meu Fitness.
+
+Referências oficiais: [empacotamento](https://developers.openai.com/plugins/build/plugins),
+[referência ao app existente](https://learn.chatgpt.com/docs/enterprise/plugin-management#reference-an-existing-app-with-appjson)
+e [migração para GitHub](https://learn.chatgpt.com/docs/enterprise/plugin-management#move-an-existing-plugin-to-github-management).
+
+## Desenvolvimento e validação
 
 Requer Go conforme `go.mod`, Python 3 e as dependências de desenvolvimento:
 
@@ -28,63 +42,36 @@ python3 -m venv /tmp/fitness-plugin-dev
 . /tmp/fitness-plugin-dev/bin/activate
 python3 -m pip install -r requirements-dev.txt
 make check
-make build
 ```
 
-O Python é usado apenas na validação do pacote, não no servidor. O `make check`
-também roda os testes Go, vet e build. `make check-plugin` executa só a validação
-do catálogo e das skills, incluindo referências às ferramentas implementadas.
+`make check-plugin` valida somente os arquivos do pacote. Python é usado apenas
+no host/CI, não no servidor. Os argumentos das ferramentas devem seguir os
+schemas MCP atuais. Validação estrutural não comprova a seleção automática da
+skill pelo modelo; avalie também os cenários abaixo.
 
-Para instalar **esta variante local**, na raiz do checkout:
+## Distribuir uma alteração
 
-```sh
-codex plugin marketplace add .
-codex plugin add fitness-mcp@arthursens-fitness
-```
+1. Altere ferramentas e respectivas skills na mesma alteração quando necessário.
+2. Incremente `plugin.json.version`, execute `make check` e revise o diff.
+3. Se houver mudança no servidor, publique a imagem e atualize o container local
+   conforme [tunnel.md](tunnel.md), preservando volume, túnel e credenciais.
+   Disponibilize primeiro um servidor compatível com as skills novas.
+4. Publique o código na branch `main`. O marketplace do workspace acompanha essa
+   branch. A sincronização automática verifica atualizações diariamente;
+   **Admin → Marketplaces → arthursens/fitness-mcp → Sincronizar agora** antecipa
+   a verificação.
+5. Confira a revisão sincronizada, o relatório e a página do **Meu Fitness**,
+   incluindo ambas as skills e o aplicativo existente. Abra um novo chat para
+   validar descoberta e uma consulta de leitura.
 
-Esses comandos são instruções de instalação, não são executados pelo build.
-Compile antes de instalar: o cliente carrega uma cópia em cache e `mcp.json`
-espera `bin/fitness-mcp` dentro do pacote. Depois de instalar, abra um novo chat
-ou reinicie o cliente e confira a descoberta das duas skills e das ferramentas.
-Um pedido de leitura como “revise meus últimos sete dias completos” exercita a
-skill de revisão; uma refeição só deve ser gravada quando solicitada.
+Push de uma skill não reinicia o servidor. Sincronizar o marketplace não faz
+upgrade do container local. Uma alteração apenas nas skills dispensa rebuild
+ou reinício do servidor. Mantenha o Mac e Docker ativos para usar o túnel.
 
-Esta variante abre o servidor por stdio. Escolha uma única conexão para executar
-as escritas do pedido, evitando que o mesmo registro seja enviado também ao Meu
-Fitness via túnel. A presença de skills não valida a autenticação Garmin.
-
-## Manter atualizado
-
-1. Altere `skills/<nome>/SKILL.md` junto com mudanças de contrato das ferramentas.
-   Use os schemas MCP atuais como autoridade para os argumentos.
-2. Incremente `plugin.json.version` a cada versão distribuída. A versão do pacote
-   pode evoluir independentemente da versão do servidor Go.
-3. Rode `make check`. A CI executa a mesma validação. Revise também o comportamento
-   com pedidos reais ou sintéticos; validação estrutural não comprova decisões.
-4. Depois de revisar e integrar as alterações no Git, atualize o checkout,
-   execute `make build` e `codex plugin add fitness-mcp@arthursens-fitness`
-   novamente, ou atualize o plugin pela interface do cliente.
-   Reinicie o cliente e verifique a versão e as skills carregadas.
-
-Nunca edite diretamente a cópia em `~/.codex/plugins/cache/`. Atualizar o Git ou
-recompilar o servidor não garante atualização da cópia instalada. O catálogo
-organiza a distribuição; não existe neste esqueleto um sincronizador automático.
-
-O fluxo acima usa uma origem local já compilada. Um clone Git novo não inclui
-`bin/`, portanto ainda não oferece instalação remota pronta via GitHub. Para
-distribuir sem compilação manual, o próximo passo é preparar um pacote de release
-com binário por plataforma, ou uma variante de skills vinculada à conexão remota
-existente. Não publique sessões, `.env`, bancos ou credenciais em pacotes.
-
-Atualizar as skills do **Meu Fitness** na conta exige atualizar aquele plugin
-separadamente. Este catálogo local não altera sua hospedagem, túnel ou release.
-
-O esqueleto foi verificado com `make check`, validação das duas skills e instalação
-CLI em `CODEX_HOME` temporário usando somente os arquivos do pacote. A cópia em
-cache preservou as skills e executou o smoke test das 25 ferramentas sem conta
-Garmin. Reinstalar após incrementar a versão também foi verificado nesse ambiente.
-Isso não comprova a seleção automática das skills pelo modelo nem escritas reais
-no Garmin; use os cenários abaixo para avaliar o comportamento nos clientes.
+O fluxo stdio independente continua disponível pelo exemplo “Cliente MCP” do
+README. Ele não integra o pacote GitHub do Meu Fitness. Não adicione `mcp.json`
+ou `.mcp.json` à raiz desse pacote: a ligação é feita pelo aplicativo existente.
+Não publique sessões, `.env`, bancos ou chaves. Não edite o cache do cliente.
 
 ## Cenários de revisão das skills
 
