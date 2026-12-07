@@ -1,6 +1,6 @@
 ---
 name: fitness-log-meal
-description: Registra refeições e cadastra alimentos no Meu Fitness a partir de texto, áudio transcrito, fotos, vídeos e combinações; apresenta nutrientes por item e resumo visual do dia com gasto Garmin. Também corrige, exclui ou repete refeições quando solicitado. Use para consumo informado, não para registrar automaticamente planos ou sugestões de alimentação.
+description: Obrigatoriamente use essa skill quando o usuário informar que realizou qualquer refeição ou ingeriu qualquer alimento. Registra refeições e cadastra alimentos no Meu Fitness a partir de texto, áudio transcrito, fotos, vídeos e combinações; apresenta nutrientes por item e resumo visual do dia com gasto Garmin. Também corrige, exclui ou repete refeições quando solicitado. Use para consumo informado, não para registrar automaticamente planos ou sugestões de alimentação.
 ---
 
 # Registro de refeições
