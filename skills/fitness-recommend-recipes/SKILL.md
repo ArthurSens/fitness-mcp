@@ -1,6 +1,6 @@
 ---
 name: fitness-recommend-recipes
-description: Recomenda o que comer agora, com receitas baseadas no inventário do Meu Fitness, contexto do dia, porções e nutrientes calculados por ingrediente. Use quando o usuário pedir uma recomendação de refeição, lanche ou receita; também sugere pratos quando o usuário pede explicitamente delivery. Não gerencia inventário, registra consumo nem planeja vários dias.
+description: Recomenda o que comer agora, com receitas baseadas no inventário do Meu Fitness, fotos quando disponíveis, gráficos do dia e simulações nutricionais por opção. Use quando o usuário pedir uma recomendação de refeição, lanche ou receita; também sugere pratos quando o usuário pede explicitamente delivery. Não gerencia inventário, registra consumo nem planeja vários dias.
 ---
 
 # Recomendar o que comer agora
@@ -99,16 +99,64 @@ cálculo por ingrediente. Não peça comida pelo usuário.
 
 Antes das opções, mostre uma vez o contexto do dia: consumo registrado com calorias,
 proteínas, carboidratos, gorduras e fibras do dia, gasto acumulado Garmin e projeção
-separada. Exiba todos esses campos; identifique nutrientes desconhecidos como
-**não informado** e totais incompletos como **parciais**, com lacunas breves.
+separada. Use **barras para calorias** (ingestão registrada, gasto acumulado e gasto
+projetado identificado como estimativa) e **pizza para nutrientes**. Identifique a
+base da pizza: proporção em gramas entre proteínas, carboidratos e gorduras, sem
+apresentá-la como distribuição calórica. Mostre fibras em gramas ao lado da pizza,
+sem somá-las novamente aos carboidratos. Exiba os valores de todos os campos;
+identifique nutrientes desconhecidos como **não informado** e totais incompletos
+como **parciais**. Com nutrientes incompletos ou soma zero, preserve seus valores
+e explique a indisponibilidade das proporções, sem desenhar uma pizza enganosa.
 Não transforme indisponibilidade Garmin em falha de recomendação.
 
-Para cada receita calculada, apresente nome e porção, uma tabela na ordem
+Para cada opção, apresente nome e porção, uma **foto da receita sempre que possível**,
+a tabela de ingredientes, preparo curto e o gráfico de simulação descrito abaixo.
+Procure imagens com a busca de imagens disponível no cliente; prefira a receita
+exata ou um prato com composição/preparo compatíveis. Exiba a imagem no chat com
+origem/link e identifique **foto de referência** quando não representar a receita
+exata ou a porção proposta. A foto não comprova ingredientes, quantidades ou macros.
+Não use foto com ingredientes incompatíveis com a opção como se fosse o resultado
+exato. Se não encontrar imagem adequada/acessível, apresente a receita sem foto;
+não invente URLs, não dependa de outro plugin e não deixe a imagem bloquear a resposta.
+
+Para cada receita calculada, mantenha a tabela na ordem
 **Ingrediente | Quantidade | kcal | Proteínas (g) | Carboidratos (g) | Gorduras (g) | Fibras (g)**,
 com linha **Total da receita**, seguida de um parágrafo curto de preparo. Os totais
 devem corresponder à porção apresentada. Arredonde apenas para exibir: kcal inteiras,
 nutrientes com uma casa decimal. Explique brevemente diferenças úteis entre opções.
 No delivery, adapte o detalhamento ao que está efetivamente disponível.
+
+### Gráfico por receita: como ficaria o dia
+
+Mostre, para **cada receita**, barras empilhadas com **Já registrado no dia** e
+**Esta receita**, totalizando o consumo diário simulado. Use um painel de calorias
+em **kcal** e outro de proteínas, carboidratos, gorduras e fibras em **g**; não
+misture kcal e gramas no mesmo eixo. Inclua valores e legenda. Use as mesmas cores
+e escalas entre as opções para permitir comparação.
+
+Cada simulação soma a porção calculada ao **mesmo consumo diário atual**, de forma
+independente: escolher a opção 2 não inclui a opção 1. Não subtraia uma refeição já
+registrada nem trate a sugestão como consumida. Não invente metas ou percentuais de
+meta. Valores desconhecidos não viram zero; mostre apenas contribuições conhecidas
+como parciais, sem afirmar um total diário completo. Sem cálculo defensável de um
+prato de delivery, explique que sua simulação depende de composição e porção.
+
+Use gráficos nativos quando disponíveis. Para imagens reproduzíveis com Python e
+Matplotlib no cliente, use [scripts/render_recommendations.py](scripts/render_recommendations.py):
+
+```sh
+python scripts/render_recommendations.py recommendations.json output-directory
+```
+
+Resolva o caminho a partir desta skill. O contrato JSON está no início do script:
+`totals` recebe o retorno real de `diet_get_consumption_totals` (ou null se ausente),
+`garmin` recebe gasto real, projeção estimada e sua base, e cada entrada de `recipes`
+recebe `name` e `calculation` com o retorno de `diet_calculate_nutrients`.
+O script reutiliza campos, formatação e validação numérica do renderizador de
+registro de refeições, gera `day.png` e um `recipe-N.png` por opção, sem escrever no
+MCP. Mostre `day.png` antes das opções e cada simulação junto de sua receita.
+Não copie dados sintéticos de testes para respostas reais. Sem recursos gráficos,
+preserve os números e comparações em tabelas e indique a limitação brevemente.
 
 Termine perguntando se a pessoa quer mais opções ou detalhes do preparo de alguma
 receita. Sugerir ou escolher uma opção não registra consumo. Esta skill não chama

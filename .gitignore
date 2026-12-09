@@ -9,3 +9,4 @@
 .DS_Store
 /coverage.out
 .tunnel.env
+__pycache__/

@@ -11,12 +11,13 @@ registrar, corrigir e repetir refeições com resumo visual do dia, com catálog
 `.agents/plugins/marketplace.json`. Veja [marketplace, instalação e atualização](docs/plugin-marketplace.md).
 
 Inclui também `fitness-recommend-recipes`, para escolher o que comer agora com
-alimentos disponíveis e nutrientes calculados, ou sugerir delivery explícito.
+alimentos disponíveis e nutrientes calculados, fotos quando disponíveis e gráficos
+do dia e de cada alternativa, ou sugerir delivery explícito.
 
 ## Executar localmente
 
 Requer Go 1.26.5+. Python 3 é usado pelo smoke test, importador TACO e
-configurador de túnel no host. A skill também oferece um renderizador opcional
+configurador de túnel no host. As skills também oferecem renderizadores opcionais
 com Python/Matplotlib no cliente; o servidor e a imagem não executam Python.
 
 ```sh

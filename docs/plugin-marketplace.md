@@ -142,3 +142,22 @@ automática e a qualidade das sugestões precisam ser verificadas no cliente con
 | Ingrediente sem marca/composição | Opções resolvidas imediatamente e pergunta sobre rótulo junto delas |
 | Garmin indisponível ou diário incompleto | Continuar, explicitando lacunas sem supor gasto zero ou jejum |
 | Receita escolhida, sem consumo informado | Não gravar refeição nem baixar estoque |
+
+## Apresentação visual das receitas — versão 1.3.0
+
+A recomendação abre com barras de ingestão, gasto acumulado e projeção estimada,
+além de pizza de proteínas, carboidratos e gorduras em gramas, com fibras indicadas
+separadamente. Cada opção inclui foto compatível quando disponível, tabela de
+ingredientes, preparo curto e barras de como ficaria o consumo diário de calorias,
+proteínas, carboidratos, gorduras e fibras. Fotos de referência são identificadas.
+
+As simulações somam cada opção separadamente ao mesmo dia registrado. Escalas e
+cores se mantêm entre opções; kcal e gramas ficam em painéis separados. Sem dados
+completos, os gráficos identificam desconhecidos e somas parciais, sem inventar zeros
+ou proporções. O renderizador opcional `render_recommendations.py` reutiliza funções
+do script de registro, com Matplotlib somente no cliente. O contrato está no início
+do script e as imagens são produzidas sem gravar consumo ou estoque.
+
+Esta versão altera apenas o pacote e validações no cliente; não exige rebuild do
+servidor 1.2.0. `make check-charts` verifica dados de simulação com fixtures
+sintéticas, sem Matplotlib. A inspeção visual do renderizador exige Matplotlib.

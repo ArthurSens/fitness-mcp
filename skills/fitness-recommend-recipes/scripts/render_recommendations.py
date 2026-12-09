@@ -1,0 +1,260 @@
+#!/usr/bin/env python3
+"""Render recipe recommendations locally; no MCP writes, credentials or network.
+
+Usage: python render_recommendations.py recommendations.json output-directory
+Input: {"date": "YYYY-MM-DD", "totals": <diet totals or null>,
+        "garmin": {"date": "YYYY-MM-DD", "calories_kcal": <number or null>,
+                   "projected_calories_kcal": <number or null>,
+                   "projection_basis": "...", "consulted_at": "...",
+                   "last_sync_at": <string or null>},
+        "recipes": [{"name": "...", "calculation": <diet_calculate_nutrients result>}]}
+Output: day.png and recipe-1.png, recipe-2.png, ... for this invocation.
+Each recipe is an independent addition to the SAME recorded day, never cumulative.
+Use actual MCP returns in real responses. Missing totals must be null, never fabricated zeros.
+Requires Matplotlib on the client only. Reuses the meal renderer's fields, formatting
+and numeric validation; both skills must remain in the plugin package.
+"""
+
+import argparse
+from datetime import date as calendar_date
+import importlib.util
+import json
+from pathlib import Path
+import textwrap
+
+
+_path = Path(__file__).resolve().parents[2] / "fitness-log-meal/scripts/render_summary.py"
+_spec = importlib.util.spec_from_file_location("fitness_meal_summary", _path)
+_shared = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_shared)
+FIELDS, number, fmt = _shared.FIELDS, _shared.number, _shared.fmt
+ALL_FIELDS = [("calories_kcal", "Calorias")] + FIELDS
+BASE, RECIPE, REFERENCE = "#B8C7D3", "#137C83", "#7B8795"
+PIE_COLORS = ["#2878B5", "#E2AA42", "#9473BA"]
+
+
+def nutrients(raw):
+    if raw is None:
+        return {field: None for field, _ in ALL_FIELDS}
+    out = {}
+    for field, _ in ALL_FIELDS:
+        value = raw.get(field)
+        if value is not None and not number(value):
+            raise ValueError(f"Nutriente inválido: {field}")
+        out[field] = value
+    partial = raw.get("partial_nutrients", [])
+    if not isinstance(partial, list) or any(field not in dict(FIELDS) for field in partial):
+        raise ValueError("partial_nutrients inválido")
+    out["partial_nutrients"] = partial
+    return out
+
+
+def combine(day, recipe):
+    """Sum known contributions, explicitly preserving incomplete or unknown totals."""
+    out = {}
+    partial = []
+    for field, _ in ALL_FIELDS:
+        a, b = day.get(field), recipe.get(field)
+        out[field] = None if a is None and b is None else sum(v for v in (a, b) if v is not None)
+        if a is None or b is None or field in day.get("partial_nutrients", []) or field in recipe.get("partial_nutrients", []):
+            partial.append(field)
+    out["partial_nutrients"] = partial
+    return out
+
+
+def prepare(payload):
+    date = payload["date"]
+    if calendar_date.fromisoformat(date).isoformat() != date:
+        raise ValueError("date deve ser YYYY-MM-DD")
+    totals = payload.get("totals")
+    if totals is not None:
+        if totals["start_date"] != date or totals["end_date"] != date:
+            raise ValueError("Totais devem representar a mesma data local")
+        day = nutrients(totals["nutrients"])
+    else:
+        day = nutrients(None)
+    garmin = payload.get("garmin") or {}
+    for field in ("calories_kcal", "projected_calories_kcal"):
+        value = garmin.get(field)
+        if value is not None and (not number(value) or garmin.get("date") != date):
+            raise ValueError("Gasto/projeção Garmin inválido ou de outra data")
+    projected = garmin.get("projected_calories_kcal")
+    spent = garmin.get("calories_kcal")
+    if projected is not None:
+        if not str(garmin.get("projection_basis") or "").strip():
+            raise ValueError("Informe a base da projeção estimada")
+        if spent is not None and projected < spent:
+            raise ValueError("Projeção de gasto não pode ser menor que o já acumulado")
+    recipes = []
+    for entry in payload.get("recipes", []):
+        if not isinstance(entry["name"], str) or not entry["name"].strip():
+            raise ValueError("Nome da receita obrigatório")
+        recipe = nutrients(entry["calculation"]["nutrients"])
+        if recipe["calories_kcal"] is None:
+            raise ValueError("Receita calculada deve informar calorias")
+        recipes.append({"name": entry["name"], "nutrients": recipe,
+                        "after": combine(day, recipe)})
+    return date, day, garmin, recipes
+
+
+def value_label(data, field):
+    value = data.get(field)
+    if value is None:
+        return "Não informado"
+    unit, decimals = ("kcal", 0) if field == "calories_kcal" else ("g", 1)
+    suffix = " · parcial" if field in data.get("partial_nutrients", []) else ""
+    return f"{fmt(value, decimals)} {unit}{suffix}"
+
+
+def axis_style(axis, unit, maximum):
+    from matplotlib.ticker import FuncFormatter, MaxNLocator
+    axis.set_xlim(0, max(maximum, 1) * 1.36)
+    axis.set_xlabel(unit, color="#55616D")
+    axis.invert_yaxis()
+    axis.set_axisbelow(True)
+    axis.grid(axis="x", color="#E9EDF1", linewidth=.7)
+    for side in ("top", "right", "left"):
+        axis.spines[side].set_visible(False)
+    axis.spines["bottom"].set_color("#CBD2DA")
+    axis.tick_params(axis="y", length=0, pad=10)
+    axis.xaxis.set_major_locator(MaxNLocator(nbins=4, min_n_ticks=2))
+    axis.xaxis.set_major_formatter(FuncFormatter(lambda x, _: fmt(x, 0)))
+
+
+def draw_energy(axis, day, garmin, maximum, recipe=None):
+    field = "calories_kcal"
+    rows = [("Ingestão registrada", day.get(field), BASE, False)]
+    if recipe is not None:
+        after = recipe["after"]
+        rows.append(("Com esta receita", after[field], RECIPE,
+                     field in after["partial_nutrients"]))
+    rows += [("Gasto Garmin até agora", garmin.get(field), REFERENCE, False),
+             ("Gasto estimado ao fim do dia", garmin.get("projected_calories_kcal"), REFERENCE, True)]
+    for i, (_, value, color, hatched) in enumerate(rows):
+        if value is None:
+            axis.text(max(maximum, 1) * .02, i, "Não informado", va="center", color="#65717E")
+            continue
+        if recipe is not None and i == 1 and day.get(field) is not None:
+            axis.barh(i, day[field], color=BASE, height=.48)
+            axis.barh(i, recipe["nutrients"][field], left=day[field], color=RECIPE, height=.48)
+        else:
+            axis.barh(i, value, color=color, height=.48, hatch="//" if hatched else None,
+                      alpha=.65 if i == len(rows)-1 else 1)
+        suffix = " · parcial" if recipe is not None and i == 1 and hatched else ""
+        axis.text(value + max(maximum, 1) * .02, i, f"{fmt(value, 0)} kcal{suffix}", va="center", fontsize=10)
+    axis.set_yticks(range(len(rows)), [row[0] for row in rows])
+    axis.set_title("Calorias do dia", loc="left", weight="bold", pad=14)
+    axis.set_ylim(-.6, len(rows)-.4)
+    axis_style(axis, "kcal", maximum)
+
+
+def draw_pie(axis, day):
+    fields = [field for field, _ in FIELDS[:3]]
+    values = [day[field] for field in fields]
+    complete = all(v is not None for v in values) and not any(f in day.get("partial_nutrients", []) for f in fields)
+    axis.set_title("Nutrientes registrados · gramas", loc="left", weight="bold", pad=14)
+    if complete and sum(values) > 0:
+        # Hide actual zero slices, but keep their explicit zero in the accompanying values.
+        positive = [(v, color) for v, color in zip(values, PIE_COLORS) if v > 0]
+        axis.pie([v for v, _ in positive], colors=[c for _, c in positive], startangle=90,
+                 radius=.92, center=(-.65, 0), wedgeprops={"linewidth": 2, "edgecolor": "white"},
+                 autopct=lambda p: f"{fmt(p, 0)}%" if p >= 5 else "",
+                 textprops={"fontsize": 10})
+    else:
+        message = "Dados incompletos\nProporções indisponíveis" if not complete else "Nenhum nutriente\nregistrado"
+        axis.text(-.65, 0, message, ha="center", va="center", fontsize=11, color="#65717E")
+    for i, (field, label) in enumerate(FIELDS):
+        y = .65 - i * .43
+        axis.text(.55, y, label, color=PIE_COLORS[i] if i < 3 else "#526272", fontsize=10, weight="bold")
+        axis.text(.55, y-.16, value_label(day, field), fontsize=11)
+    axis.set_xlim(-1.8, 2.5)
+    axis.set_ylim(-1.15, 1.2)
+    axis.set_aspect("equal")
+    axis.axis("off")
+
+
+def draw_macros(axis, day, recipe, maximum):
+    for i, (field, _) in enumerate(FIELDS):
+        a, b = day.get(field), recipe["nutrients"].get(field)
+        total = recipe["after"].get(field)
+        partial = field in recipe["after"]["partial_nutrients"]
+        if a is not None:
+            axis.barh(i, a, height=.5, color=BASE, hatch="//" if field in day.get("partial_nutrients", []) else None)
+        if b is not None:
+            axis.barh(i, b, left=a if a is not None else 0, height=.5, color=RECIPE,
+                      hatch="//" if field in recipe["nutrients"].get("partial_nutrients", []) else None)
+        axis.text((total if total is not None else 0) + max(maximum, 1) * .02, i,
+                  value_label(recipe["after"], field), va="center", fontsize=10)
+        if partial and a is None and b is not None:
+            axis.text(0, i+.32, "Base diária não informada", va="top", fontsize=8, color="#65717E")
+        elif partial and a is not None and b is None:
+            axis.text(0, i+.32, "Receita: nutriente não informado", va="top", fontsize=8, color="#65717E")
+    axis.set_yticks(range(len(FIELDS)), [label for _, label in FIELDS])
+    axis.set_title("Nutrientes do dia com esta receita", loc="left", weight="bold", pad=14)
+    axis.set_ylim(-.6, len(FIELDS)-.4)
+    axis_style(axis, "g", maximum)
+
+
+def render(payload, destination):
+    date, day, garmin, recipes = prepare(payload)
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Patch
+
+    destination = Path(destination)
+    destination.mkdir(parents=True, exist_ok=True)
+    # Keep identical scales across alternatives, so separate images remain comparable.
+    kcal_max = max([day.get("calories_kcal") or 0, garmin.get("calories_kcal") or 0,
+                    garmin.get("projected_calories_kcal") or 0] +
+                   [r["after"]["calories_kcal"] for r in recipes] + [1])
+    grams_max = max([r["after"].get(f) or 0 for r in recipes for f, _ in FIELDS] + [1])
+    paths = []
+
+    def figure(title):
+        fig, axes = plt.subplots(2, 1, figsize=(11, 8), gridspec_kw={"height_ratios": [1, 1.35]})
+        fig.subplots_adjust(left=.29, right=.93, top=.86, bottom=.22, hspace=.72)
+        fig.suptitle(title, x=.05, ha="left", fontsize=17, weight="bold")
+        fig.text(.05, .9, f"{date} · somente consumo registrado", fontsize=10, color="#65717E")
+        return fig, axes
+
+    fig, (energy, pie) = figure("Seu dia até agora")
+    draw_energy(energy, day, garmin, kcal_max)
+    draw_pie(pie, day)
+    fig.text(.05, .16, "Pizza: proporção em gramas entre proteínas, carboidratos e gorduras; não é % das calorias.", fontsize=9)
+    fig.text(.05, .13, "Fibras aparecem separadamente para não somá-las novamente aos carboidratos.", fontsize=9)
+    basis = garmin.get("projection_basis") or "Projeção de gasto indisponível."
+    fig.text(.05, .085, textwrap.fill(f"Projeção estimada: {basis}", 115), fontsize=9, color="#65717E")
+    fig.text(.05, .025, f"Consulta Garmin: {garmin.get('consulted_at') or 'não informada'} · Última sincronização: {garmin.get('last_sync_at') or 'não informada'}", fontsize=8, color="#65717E")
+    paths.append(destination / "day.png")
+    fig.savefig(paths[-1], dpi=160, facecolor="white")
+    plt.close(fig)
+
+    for index, recipe in enumerate(recipes, 1):
+        fig, (energy, macros) = figure(textwrap.fill(f"Se escolher: {recipe['name']}", 65))
+        draw_energy(energy, day, garmin, kcal_max, recipe)
+        draw_macros(macros, day, recipe, grams_max)
+        fig.legend(handles=[Patch(facecolor=BASE, label="Já registrado no dia"), Patch(facecolor=RECIPE, label="Esta receita")],
+                   loc="lower left", bbox_to_anchor=(.28, .11), frameon=False, ncol=2)
+        fig.text(.05, .065, "Simulação independente: consumo registrado + uma porção desta opção. Outras opções não são somadas.", fontsize=9)
+        fig.text(.05, .03, "Nenhum consumo foi registrado. Valores parciais somam apenas contribuições conhecidas.", fontsize=9, color="#65717E")
+        paths.append(destination / f"recipe-{index}.png")
+        fig.savefig(paths[-1], dpi=160, facecolor="white")
+        plt.close(fig)
+    return paths
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("input", type=Path)
+    parser.add_argument("output_directory", type=Path)
+    args = parser.parse_args()
+    try:
+        for path in render(json.loads(args.input.read_text()), args.output_directory):
+            print(path.resolve())
+    except (KeyError, ValueError, TypeError, ImportError) as exc:
+        parser.exit(1, f"Não foi possível gerar os gráficos: {exc}\n")
+
+
+if __name__ == "__main__":
+    main()
