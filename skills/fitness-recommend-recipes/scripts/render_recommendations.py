@@ -28,9 +28,10 @@ _spec = importlib.util.spec_from_file_location("fitness_meal_summary", _path)
 _shared = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_shared)
 FIELDS, number, fmt = _shared.FIELDS, _shared.number, _shared.fmt
+MACRO_COLORS = _shared.MACRO_COLORS
 ALL_FIELDS = [("calories_kcal", "Calorias")] + FIELDS
 BASE, RECIPE, REFERENCE = "#B8C7D3", "#137C83", "#7B8795"
-PIE_COLORS = ["#2878B5", "#E2AA42", "#9473BA"]
+PIE_COLORS = [MACRO_COLORS[field] for field, _ in FIELDS[:3]]
 
 
 def nutrients(raw):
@@ -165,7 +166,7 @@ def draw_pie(axis, day):
         axis.text(-.65, 0, message, ha="center", va="center", fontsize=11, color="#65717E")
     for i, (field, label) in enumerate(FIELDS):
         y = .65 - i * .43
-        axis.text(.55, y, label, color=PIE_COLORS[i] if i < 3 else "#526272", fontsize=10, weight="bold")
+        axis.text(.55, y, label, color=MACRO_COLORS[field], fontsize=10, weight="bold")
         axis.text(.55, y-.16, value_label(day, field), fontsize=11)
     axis.set_xlim(-1.8, 2.5)
     axis.set_ylim(-1.15, 1.2)
@@ -179,9 +180,10 @@ def draw_macros(axis, day, recipe, maximum):
         total = recipe["after"].get(field)
         partial = field in recipe["after"]["partial_nutrients"]
         if a is not None:
-            axis.barh(i, a, height=.5, color=BASE, hatch="//" if field in day.get("partial_nutrients", []) else None)
+            axis.barh(i, a, height=.5, color=MACRO_COLORS[field], alpha=.3, hatch="//" if field in day.get("partial_nutrients", []) else None)
         if b is not None:
-            axis.barh(i, b, left=a if a is not None else 0, height=.5, color=RECIPE,
+            axis.barh(i, b, left=a if a is not None else 0, height=.5, color=MACRO_COLORS[field],
+                      edgecolor="#333333", linewidth=.8,
                       hatch="//" if field in recipe["nutrients"].get("partial_nutrients", []) else None)
         axis.text((total if total is not None else 0) + max(maximum, 1) * .02, i,
                   value_label(recipe["after"], field), va="center", fontsize=10)
@@ -234,7 +236,9 @@ def render(payload, destination):
         fig, (energy, macros) = figure(textwrap.fill(f"Se escolher: {recipe['name']}", 65))
         draw_energy(energy, day, garmin, kcal_max, recipe)
         draw_macros(macros, day, recipe, grams_max)
-        fig.legend(handles=[Patch(facecolor=BASE, label="Já registrado no dia"), Patch(facecolor=RECIPE, label="Esta receita")],
+        fig.legend(handles=[Patch(facecolor="#808080", alpha=.3, label="Já registrado no dia"),
+                            Patch(facecolor="#808080", edgecolor="#333333", linewidth=.8, label="Esta receita")],
+                   title="Nutrientes · cor por nutriente",
                    loc="lower left", bbox_to_anchor=(.28, .11), frameon=False, ncol=2)
         fig.text(.05, .065, "Simulação independente: consumo registrado + uma porção desta opção. Outras opções não são somadas.", fontsize=9)
         fig.text(.05, .03, "Nenhum consumo foi registrado. Valores parciais somam apenas contribuições conhecidas.", fontsize=9, color="#65717E")

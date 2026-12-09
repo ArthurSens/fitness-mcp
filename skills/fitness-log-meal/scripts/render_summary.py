@@ -18,6 +18,14 @@ FIELDS = [("protein_g", "Proteínas"), ("carbohydrates_g", "Carboidratos"),
           ("fat_g", "Gorduras"), ("fiber_g", "Fibras")]
 
 
+MACRO_COLORS = {
+    "protein_g": "#fc426a",
+    "carbohydrates_g": "#428cfc",
+    "fat_g": "#fcc442",
+    "fiber_g": "#42fc64",
+}
+
+
 def number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value >= 0
 
@@ -68,7 +76,7 @@ def render(payload, destination):
     fig, (energy, macros) = plt.subplots(2, 1, figsize=(9, 6.4),
                                          gridspec_kw={"height_ratios": [1, 1.65]})
     fig.subplots_adjust(left=.18, right=.81, top=.86, bottom=.21, hspace=1.05)
-    primary, secondary = "#417CB5", "#BEC9D4"
+    primary = "#417CB5"
     fig.suptitle(f"Resumo de {date}", x=.18, ha="left", weight="medium")
     values = [consumed] + ([] if spent is None else [spent])
     labels = ["Ingestão registrada"] + ([] if spent is None else ["Gasto Garmin"])
@@ -85,17 +93,18 @@ def render(payload, destination):
     maximum = max([b["total"] or 0 for b in bars] + [1])
     macros.set_xlim(0, maximum * 1.12)
     has_split = any(b["split"] for b in bars)
-    for i, bar in enumerate(bars):
+    for i, (bar, (field, _)) in enumerate(zip(bars, FIELDS)):
+        color = MACRO_COLORS[field]
         total = bar["total"]
         if total is None:
             macros.text(0, i, "Não informado", va="center")
             continue
         if bar["split"]:
             other = max(0, total - bar["current"])
-            macros.barh(i, other, height=.5, color=secondary)
-            macros.barh(i, bar["current"], left=other, height=.5, color=primary)
+            macros.barh(i, other, height=.5, color=color, alpha=.3)
+            macros.barh(i, bar["current"], left=other, height=.5, color=color, edgecolor="#333333", linewidth=.8)
         else:
-            macros.barh(i, total, height=.5, color=secondary, hatch="//" if bar["partial"] else None)
+            macros.barh(i, total, height=.5, color=color, hatch="//" if bar["partial"] else None)
         suffix = " · parcial" if bar["partial"] else ""
         macros.text(total + maximum * .02, i, f"{fmt(total)} g{suffix}", va="center", clip_on=False)
     macros.set_yticks(range(len(bars)), [b["label"] for b in bars])
@@ -104,8 +113,8 @@ def render(payload, destination):
     macros.set_title("Macros e fibras registrados no dia", loc="left", pad=12)
     if has_split:
         from matplotlib.patches import Patch
-        macros.legend(handles=[Patch(facecolor=secondary, label="Outras refeições do dia"),
-                               Patch(facecolor=primary, label="Nesta refeição")],
+        macros.legend(handles=[Patch(facecolor="#808080", alpha=.3, label="Outras refeições do dia"),
+                               Patch(facecolor="#808080", edgecolor="#333333", linewidth=.8, label="Nesta refeição")],
                       loc="upper left", bbox_to_anchor=(0, -.3), frameon=False, ncol=2)
     for axis in (energy, macros):
         for side in ("top", "right", "left"):

@@ -141,6 +141,12 @@ meta. Valores desconhecidos não viram zero; mostre apenas contribuições conhe
 como parciais, sem afirmar um total diário completo. Sem cálculo defensável de um
 prato de delivery, explique que sua simulação depende de composição e porção.
 
+Cores fixas em todos os gráficos de nutrientes, inclusive gráficos nativos: **Proteína
+`#fc426a`**, **Carboidrato `#428cfc`**, **Gordura `#fcc442`** e **Fibras `#42fc64`**. Em
+barras empilhadas, use a cor do nutriente nas duas parcelas: opacidade de 30% para o
+restante já registrado e cor sólida com contorno para a refeição ou receita em destaque.
+Preserve hachuras para dados parciais.
+
 Use gráficos nativos quando disponíveis. Para imagens reproduzíveis com Python e
 Matplotlib no cliente, use [scripts/render_recommendations.py](scripts/render_recommendations.py):
 

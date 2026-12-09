@@ -128,6 +128,12 @@ Combine a tabela com dois gráficos de barras, textos breves e valores diretos:
   de cada nutriente. Não misture kcal e gramas na mesma escala, não invente metas.
   Em exclusões, mostre só totais atualizados, sem destacar a refeição removida.
 
+Cores fixas em todos os gráficos de nutrientes, inclusive gráficos nativos: **Proteína
+`#fc426a`**, **Carboidrato `#428cfc`**, **Gordura `#fcc442`** e **Fibras `#42fc64`**. Em
+barras empilhadas, use a cor do nutriente nas duas parcelas: opacidade de 30% para o
+restante já registrado e cor sólida com contorno para a refeição ou receita em destaque.
+Preserve hachuras para dados parciais.
+
 Use gráficos nativos quando disponíveis. Para gerar uma imagem reproduzível em um
 ambiente com Python e Matplotlib, use `scripts/render_summary.py` com os retornos
 reais; veja o contrato e o comando no início do script. Não copie os dados fictícios
