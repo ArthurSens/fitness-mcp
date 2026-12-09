@@ -47,12 +47,17 @@ func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Tools) != 25 {
+	if len(list.Tools) != 28 {
 		t.Fatalf("tools %d", len(list.Tools))
 	}
 	for _, tool := range list.Tools {
 		if strings.Contains(tool.Name, "dietbox") || strings.Contains(tool.Name, "meal_plan") {
 			t.Fatalf("legacy tool %s", tool.Name)
+		}
+		if tool.Name == "diet_calculate_nutrients" || tool.Name == "diet_list_inventory" {
+			if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
+				t.Fatalf("missing read-only hint: %s", tool.Name)
+			}
 		}
 		if tool.InputSchema == nil {
 			t.Fatal("missing schema")
@@ -86,7 +91,27 @@ func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
 		t.Fatalf("food %v", food)
 	}
 	args := map[string]any{"idempotency_key": "meal-1", "occurred_at": "2026-12-01T12:00:00-03:00", "items": []any{map[string]any{"food_id": foodID, "grams": 150}}}
+	call("diet_update_inventory", map[string]any{"idempotency_key": "inventory-add", "action": "add", "name": "Alimento de teste"}, false)
+	calculated := call("diet_calculate_nutrients", map[string]any{"items": args["items"]}, false)
+	if calculated["nutrients"].(map[string]any)["calories_kcal"] != float64(300) {
+		t.Fatalf("calculation: %v", calculated)
+	}
+	before := call("diet_get_consumption_totals", map[string]any{"start_date": "2026-12-01", "end_date": "2026-12-01"}, false)
+	if before["meal_count"] != float64(0) {
+		t.Fatal("calculation registered consumption")
+	}
 	meal := call("diet_record_meal", args, false)
+	stock := call("diet_list_inventory", map[string]any{}, false)
+	if len(stock["items"].([]any)) != 1 {
+		t.Fatal("meal changed inventory")
+	}
+	call("diet_update_inventory", map[string]any{"idempotency_key": "inventory-remove", "action": "remove", "name": "Alimento de teste"}, false)
+	call("diet_update_inventory", map[string]any{"idempotency_key": "inventory-add", "action": "add", "name": "Alimento de teste"}, false)
+	stock = call("diet_list_inventory", map[string]any{}, false)
+	if len(stock["items"].([]any)) != 0 {
+		t.Fatal("old retry resurrected inventory")
+	}
+
 	saved := meal["meal"].(map[string]any)
 	if saved["nutrients"].(map[string]any)["calories_kcal"] != float64(300) {
 		t.Fatalf("meal %v", meal)
@@ -138,6 +163,10 @@ func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
 		{"garmin_get_workout_types", map[string]any{"url": "https://example.com"}},
 		{"diet_search_foods", map[string]any{"query": "arroz", "unexpected": true}},
 		{"diet_record_meal", map[string]any{}},
+		{"diet_calculate_nutrients", map[string]any{"items": []any{}}},
+		{"diet_calculate_nutrients", map[string]any{"items": args["items"], "occurred_at": "2026-12-01T12:00:00Z"}},
+		{"diet_update_inventory", map[string]any{"idempotency_key": "bad", "action": "eat", "name": "Banana"}},
+		{"diet_list_inventory", map[string]any{"offset": -1}},
 	} {
 		call(test.name, test.args, true)
 	}

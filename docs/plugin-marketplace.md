@@ -20,6 +20,8 @@ ChatGPT → plugin Meu Fitness
   (`Plugin_f06bfe71bd748191b770b125640847e9`).
 - `skills/fitness-log-meal/SKILL.md`: registro/correção/exclusão/repetição de refeições,
   cadastro por rótulo ou fonte e resumo visual com Garmin.
+- `skills/fitness-recommend-recipes/SKILL.md`: sugestões para comer agora com leitura
+  do inventário, contexto Garmin, cálculo por ingrediente e delivery explícito.
 - `scripts/check_plugin.py`: valida identidade, referência ao app, ausência de
   nova conexão MCP e nomes de ferramentas usados pelas skills.
 
@@ -114,3 +116,29 @@ Além dos checks Go, valide o pacote e cenários de rótulo por 200 ml, nutrient
 indisponível, conversão sem densidade, sequência de fotos ambígua, duplicação de
 retry e Garmin indisponível. Dados reais e sincronização remota não são cobertos
 pelos testes locais.
+
+
+## Recomendação de receitas — versão 1.2.0
+
+Inclui inventário persistente de presença (`diet_list_inventory` e
+`diet_update_inventory`) e cálculo sem registro (`diet_calculate_nutrients`). A skill
+`fitness-recommend-recipes` consulta o estoque, apresenta contexto do dia e duas ou
+três opções adequadas quando possível, com nutrientes por ingrediente e preparo curto.
+Ela não altera estoque nem registra consumo; não há skill de gerenciamento de estoque
+nesta entrega. Delivery depende de pedido explícito. Projeções de gasto são estimativas
+feitas pelo modelo com os dados acessíveis, sem fórmula fixa no servidor.
+
+Atualize o servidor antes de sincronizar o pacote 1.2.0. Os testes locais verificam
+persistência, paginação, idempotência, cálculo sem escrita e os schemas MCP. A seleção
+automática e a qualidade das sugestões precisam ser verificadas no cliente conectado.
+
+| Pedido / condição | Resultado esperado |
+| --- | --- |
+| “O que posso jantar?” com estoque suficiente | Ler todo o inventário; opções com tabelas por ingrediente, fibras e totais calculados |
+| Estoque sem azeite ou temperos | Não incluir esses ingredientes nem no preparo ou como opcionais |
+| Apenas uma opção adequada | Mostrar uma opção sem forçar variedade |
+| Estoque vazio ou consulta falha | Distinguir ausência de falha; pedir disponibilidade, sem inventá-la |
+| “Vou pedir delivery” | Sugerir pratos e refinar detalhes sem exigir estoque ou inventar composição exata |
+| Ingrediente sem marca/composição | Opções resolvidas imediatamente e pergunta sobre rótulo junto delas |
+| Garmin indisponível ou diário incompleto | Continuar, explicitando lacunas sem supor gasto zero ou jejum |
+| Receita escolhida, sem consumo informado | Não gravar refeição nem baixar estoque |

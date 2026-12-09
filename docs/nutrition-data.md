@@ -97,3 +97,21 @@ reabra a base e interprete ml ou nutrientes desconhecidos incorretamente.
 Pare o servidor antigo antes de atualizar; para voltar a uma versão anterior,
 restaure um backup consistente anterior à atualização em vez de rebaixar o marcador.
 Os testes usam apenas bases temporárias, sem abrir o diário pessoal.
+
+
+## Inventário e cálculo de sugestões — versão 1.2.0
+
+`diet_calculate_nutrients` usa o mesmo catálogo e cálculo do registro de refeições,
+mas retorna somente os ingredientes calculados e seus totais, sem escrita.
+O resultado é determinístico para as mesmas quantidades e dados do catálogo;
+atualizar um cadastro pode alterar cálculos futuros. As regras de unidades,
+fontes, estimativas e nutrientes ausentes são as mesmas do diário.
+
+O inventário de disponibilidade fica em tabelas adicionais `inventory` e
+`inventory_requests`, no mesmo SQLite, criadas transacionalmente ao abrir.
+O schema permanece em 3: a extensão é aditiva, sem mudar o formato de refeições,
+alimentos ou suas chaves. Servidores antigos não disponibilizam essas ferramentas.
+O inventário não guarda quantidades nem composição e não é alterado pelo diário.
+Remoções mantêm tombstones; as operações guardam seus resultados para que um retry
+antigo não ressuscite um alimento removido depois. Reutilizar chave com outro
+conteúdo é recusado. `updated_at` informa a última declaração, não frescor físico.

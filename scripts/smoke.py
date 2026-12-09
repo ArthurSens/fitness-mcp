@@ -52,17 +52,26 @@ def main():
             p.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
             p.stdin.flush()
             tools = call("tools/list", {})["tools"]
-            assert len(tools) == 25, len(tools)
+            assert len(tools) == 28, len(tools)
             status = tool("connection_status", {})
             assert status["diet"]["database_ready"]
             assert not status["garmin"]["session_present"]
             assert tool("garmin_search_exercises", {"query": "squat", "limit": 2})["data"]
             foods = tool("diet_search_foods", {"query": "banana prata"})
             food_id = next(f["id"] for f in foods["foods"] if f["complete"])
+            tool("diet_update_inventory", {"idempotency_key": "stock-add", "action": "add", "name": "Banana prata"})
+            calculated = tool("diet_calculate_nutrients", {"items": [{"food_id": food_id, "quantity": 100, "unit": "g"}]})
+            assert calculated["nutrients"]["calories_kcal"] > 0
+            assert tool("diet_get_consumption_totals", {"start_date": "2026-12-01", "end_date": "2026-12-01"})["meal_count"] == 0
             meal = tool("diet_record_meal", {"idempotency_key": "smoke-meal", "occurred_at": "2026-12-01T12:00:00-03:00",
                                              "items": [{"food_id": food_id, "grams": 100}]})
             assert meal["meal"]["nutrients"]["calories_kcal"] > 0
-            print("OK: stdio MCP, 25 tools, offline diet write/read and exercise catalog; no Garmin account used")
+            assert meal["meal"]["nutrients"] == calculated["nutrients"]
+            assert len(tool("diet_list_inventory", {})["items"]) == 1
+            tool("diet_update_inventory", {"idempotency_key": "stock-remove", "action": "remove", "name": "Banana prata"})
+            tool("diet_update_inventory", {"idempotency_key": "stock-add", "action": "add", "name": "Banana prata"})
+            assert tool("diet_list_inventory", {})["items"] == []
+            print("OK: stdio MCP, 28 tools, inventory, read-only calculation, diet write/read and exercise catalog; no Garmin account used")
         finally:
             p.stdin.close()
             try:

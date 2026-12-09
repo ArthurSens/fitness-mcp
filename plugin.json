@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "fitness-mcp",
-  "version": "1.1.1",
-  "description": "Garmin Connect e diário alimentar local: treinos, atividades, medidas, alimentos, refeições, calorias e macronutrientes.",
+  "version": "1.2.0",
+  "description": "Garmin Connect, diário alimentar e receitas com inventário local: treinos, atividades, medidas, refeições e cálculo de calorias, macronutrientes e fibras.",
   "author": {"name": "Arthur Sens"},
   "repository": "https://github.com/ArthurSens/fitness-mcp",
   "extensions": {

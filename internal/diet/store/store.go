@@ -66,6 +66,11 @@ CREATE TABLE IF NOT EXISTS requests(key TEXT PRIMARY KEY,hash TEXT NOT NULL,meal
 	_, err = tx.Exec(`CREATE TABLE IF NOT EXISTS foods (
  id TEXT PRIMARY KEY, version INTEGER NOT NULL, body TEXT NOT NULL,
  request_key TEXT NOT NULL UNIQUE, request_hash TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS inventory (
+ name_key TEXT PRIMARY KEY, name TEXT NOT NULL, available INTEGER NOT NULL,
+ version INTEGER NOT NULL, updated_at TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS inventory_requests (
+ key TEXT PRIMARY KEY, hash TEXT NOT NULL, result TEXT NOT NULL);
  UPDATE schema_version SET version=3;`)
 	if err != nil {
 		_ = tx.Rollback()

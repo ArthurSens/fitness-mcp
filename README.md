@@ -3,12 +3,15 @@
 Servidor MCP pessoal **inteiramente em Go**, com uma conexão e dois módulos:
 
 - **Garmin:** leitura de saúde/atividades e escrita de treinos, agenda e medidas no Garmin Connect.
-- **diet:** catálogo de alimentos e diário de refeições em SQLite local, com cálculo de calorias, proteínas, carboidratos, gorduras e fibras. Sem integração Dietbox.
+- **diet:** catálogo de alimentos, inventário de disponibilidade e diário de refeições em SQLite local, com cálculo de calorias, proteínas, carboidratos, gorduras e fibras, inclusive sem registrar consumo. Sem integração Dietbox.
 
 Um processo, um binário e uma imagem Docker. Ferramentas têm prefixos `garmin_` e `diet_`.
 Não há gateway ou processo Python em execução. O pacote Meu Fitness inclui skills para
 registrar, corrigir e repetir refeições com resumo visual do dia, com catálogo versionado em
 `.agents/plugins/marketplace.json`. Veja [marketplace, instalação e atualização](docs/plugin-marketplace.md).
+
+Inclui também `fitness-recommend-recipes`, para escolher o que comer agora com
+alimentos disponíveis e nutrientes calculados, ou sugerir delivery explícito.
 
 ## Executar localmente
 
@@ -141,6 +144,9 @@ Veja [configuração, autenticação Garmin no container e teste no ChatGPT](doc
 | Ferramenta | Função |
 | --- | --- |
 | `connection_status` | Estado local do SQLite, catálogo e presença da sessão Garmin |
+| `diet_list_inventory` | Lista alimentos disponíveis, com paginação e última atualização |
+| `diet_update_inventory` | Marca presença (`add`) ou ausência (`remove`) por nome, com chave idempotente |
+| `diet_calculate_nutrients` | Calcula ingredientes e total sem registrar refeição ou alterar inventário |
 | `diet_search_foods` | Busca TACO, catálogo adicional e alimentos cadastrados |
 | `diet_create_food` / `diet_update_food` | Cadastro/correção por base nutricional em g ou ml |
 | `diet_record_meal` | Registra alimentos em g/ml; calcula nutrientes no servidor |
@@ -184,6 +190,17 @@ uma refeição recalcula com o catálogo atual; editar apenas notas/horário pre
 o snapshot nutricional. Quantidades estimadas podem ser marcadas `estimated`.
 Totais representam apenas o que foi registrado. Veja [dados nutricionais](docs/nutrition-data.md).
 
+O inventário guarda apenas presença, incluindo sobras, preparos, óleos e temperos;
+não controla quantidades e não sofre baixa ao registrar refeições. Só declarações
+explícitas de disponibilidade/compra ou de que um alimento acabou devem alterá-lo.
+`diet_update_inventory` recebe `idempotency_key`, `action` (`add`/`remove`) e `name`.
+Nomes normalizam caixa, acentos e espaços, sem unir marcas ou preparos diferentes.
+Um retry retorna o resultado original sem desfazer alterações posteriores; consulte
+`diet_list_inventory` para o estado atual e siga `next_offset` até null.
+Não há skill de gerenciamento de estoque nesta versão; a de receitas apenas o lê.
+`diet_calculate_nutrients` recebe `items` no mesmo formato do registro e retorna
+`items` calculados e `nutrients`, sem exigir horário ou chave e sem criar consumo.
+
 ## Migração dos projetos anteriores
 
 O código dos repositórios originais é preservado. Ao transferir uma sessão Garmin,
@@ -215,8 +232,9 @@ python3 scripts/smoke.py
 Os testes usam SQLite temporário, SDK MCP real e HTTP simulado. Cobrem refeições,
 cadastros, migração do schema alimentar, concorrência, paginação, falhas parciais,
 isolamento entre módulos, replay após reinício, escritas incertas e bytes/CRC do FIT.
-O smoke test inicia o binário por stdio com diretório temporário, descobre as 25
-ferramentas e registra uma refeição sintética sem conta Garmin.
+O smoke test inicia o binário por stdio com diretório temporário, descobre as 28
+ferramentas, verifica inventário, calcula uma sugestão sem consumo e registra uma
+refeição sintética sem conta Garmin.
 
 Autenticação, leitura paginada de sono, listagem de atividades e resumo de uma
 atividade foram verificados pela conexão Meu Fitness. Resultados e limites da
