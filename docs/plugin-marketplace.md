@@ -122,8 +122,9 @@ pelos testes locais.
 
 Inclui inventário persistente de presença (`diet_list_inventory` e
 `diet_update_inventory`) e cálculo sem registro (`diet_calculate_nutrients`). A skill
-`fitness-recommend-recipes` consulta o estoque, apresenta contexto do dia e duas ou
-três opções adequadas quando possível, com nutrientes por ingrediente e preparo curto.
+`fitness-recommend-recipes` consulta o estoque e apresenta contexto do dia,
+opções com nutrientes por ingrediente e preparo curto. Desde 1.3.1, exige pelo
+menos três propostas, identificando impedimentos quando o estoque não as viabiliza.
 Ela não altera estoque nem registra consumo; não há skill de gerenciamento de estoque
 nesta entrega. Delivery depende de pedido explícito. Projeções de gasto são estimativas
 feitas pelo modelo com os dados acessíveis, sem fórmula fixa no servidor.
@@ -136,7 +137,7 @@ automática e a qualidade das sugestões precisam ser verificadas no cliente con
 | --- | --- |
 | “O que posso jantar?” com estoque suficiente | Ler todo o inventário; opções com tabelas por ingrediente, fibras e totais calculados |
 | Estoque sem azeite ou temperos | Não incluir esses ingredientes nem no preparo ou como opcionais |
-| Apenas uma opção adequada | Mostrar uma opção sem forçar variedade |
+| Estoque limitado | Explorar variações para ao menos três propostas e explicitar pendências inviáveis sem inventar ingredientes |
 | Estoque vazio ou consulta falha | Distinguir ausência de falha; pedir disponibilidade, sem inventá-la |
 | “Vou pedir delivery” | Sugerir pratos e refinar detalhes sem exigir estoque ou inventar composição exata |
 | Ingrediente sem marca/composição | Opções resolvidas imediatamente e pergunta sobre rótulo junto delas |
@@ -161,3 +162,20 @@ do script e as imagens são produzidas sem gravar consumo ou estoque.
 Esta versão altera apenas o pacote e validações no cliente; não exige rebuild do
 servidor 1.2.0. `make check-charts` verifica dados de simulação com fixtures
 sintéticas, sem Matplotlib. A inspeção visual do renderizador exige Matplotlib.
+
+
+## Três opções e exibição dos gráficos — versão 1.3.1
+
+A skill exige pelo menos três propostas numeradas, inclusive delivery. Mantém
+a restrição ao inventário e explicita pendências quando não houver dados ou
+alimentos para três receitas viáveis, sem fabricar disponibilidade.
+
+A geração e incorporação dos gráficos passam a ser uma etapa explícita antes da
+resposta final. O renderizador gera `charts.md` com imagens incorporáveis; no
+ChatGPT usa `sandbox:/mnt/data/...` e em clientes locais caminhos absolutos. Links
+para download, código e tabelas não substituem gráficos por conveniência. Uma falha
+real precisa ser diagnosticada e informada, sem alegar renderização inexistente.
+
+Isso corrige instruções permissivas e a ausência de orientações de incorporação.
+Os testes locais não comprovam a renderização em um chat específico; a validação
+no cliente conectado continua necessária após publicar e sincronizar o pacote.

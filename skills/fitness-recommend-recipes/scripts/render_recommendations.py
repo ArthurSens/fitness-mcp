@@ -8,7 +8,8 @@ Input: {"date": "YYYY-MM-DD", "totals": <diet totals or null>,
                    "projection_basis": "...", "consulted_at": "...",
                    "last_sync_at": <string or null>},
         "recipes": [{"name": "...", "calculation": <diet_calculate_nutrients result>}]}
-Output: day.png and recipe-1.png, recipe-2.png, ... for this invocation.
+Output: day.png and recipe-1.png, recipe-2.png, ... plus charts.md containing
+inline image Markdown. The CLI prints that Markdown, ready for the final response.
 Each recipe is an independent addition to the SAME recorded day, never cumulative.
 Use actual MCP returns in real responses. Missing totals must be null, never fabricated zeros.
 Requires Matplotlib on the client only. Reuses the meal renderer's fields, formatting
@@ -21,6 +22,7 @@ import importlib.util
 import json
 from pathlib import Path
 import textwrap
+from urllib.parse import quote
 
 
 _path = Path(__file__).resolve().parents[2] / "fitness-log-meal/scripts/render_summary.py"
@@ -248,14 +250,40 @@ def render(payload, destination):
     return paths
 
 
+def write_display_manifest(paths, recipe_names):
+    """Expose generated artifacts as images rather than plain download links."""
+    if len(paths) != len(recipe_names) + 1:
+        raise ValueError("Quantidade de imagens não corresponde às opções calculadas")
+    labels = ["Calorias e nutrientes registrados no dia"] + [
+        f"Consumo diário com a opção {index}: {name}"
+        for index, name in enumerate(recipe_names, 1)]
+    images = []
+    for path, label in zip(paths, labels):
+        path = Path(path).resolve()
+        if not path.is_file():
+            raise ValueError(f"Imagem não foi gerada: {path.name}")
+        target = path.as_posix()
+        if target.startswith("/mnt/data/"):
+            target = "sandbox:" + target
+        target = quote(target, safe="/:")
+        label = label.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+        label = " ".join(label.splitlines())
+        images.append(f"![{label}]({target})")
+    manifest = Path(paths[0]).parent / "charts.md"
+    manifest.write_text("\n\n".join(images) + "\n")
+    return manifest
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
     parser.add_argument("output_directory", type=Path)
     args = parser.parse_args()
     try:
-        for path in render(json.loads(args.input.read_text()), args.output_directory):
-            print(path.resolve())
+        payload = json.loads(args.input.read_text())
+        paths = render(payload, args.output_directory)
+        manifest = write_display_manifest(paths, [entry["name"] for entry in payload.get("recipes", [])])
+        print(manifest.read_text(), end="")
     except (KeyError, ValueError, TypeError, ImportError) as exc:
         parser.exit(1, f"Não foi possível gerar os gráficos: {exc}\n")
 

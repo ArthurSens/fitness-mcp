@@ -5,6 +5,7 @@ import copy
 import importlib.util
 from pathlib import Path
 import unittest
+import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,6 +33,21 @@ def fixture():
 
 
 class ChartDataTests(unittest.TestCase):
+    def test_display_manifest_embeds_every_existing_chart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            paths = [root / name for name in ("day.png", "recipe-1.png", "recipe-2.png", "recipe-3.png")]
+            for path in paths:
+                path.touch()
+            manifest = charts.write_display_manifest(paths, ["A", "B", "C"])
+            content = manifest.read_text()
+            for path in paths:
+                self.assertIn(f"]({path.resolve().as_posix()})", content)
+            self.assertEqual(content.count("!["), 4)
+            paths[-1].unlink()
+            with self.assertRaises(ValueError):
+                charts.write_display_manifest(paths, ["A", "B", "C"])
+
     def test_alternatives_share_the_same_day_without_mutating_inputs(self):
         payload = fixture()
         original = copy.deepcopy(payload)

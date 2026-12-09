@@ -1,6 +1,6 @@
 ---
 name: fitness-recommend-recipes
-description: Recomenda o que comer agora, com receitas baseadas no inventário do Meu Fitness, fotos quando disponíveis, gráficos do dia e simulações nutricionais por opção. Use quando o usuário pedir uma recomendação de refeição, lanche ou receita; também sugere pratos quando o usuário pede explicitamente delivery. Não gerencia inventário, registra consumo nem planeja vários dias.
+description: Recomenda pelo menos três opções do que comer agora, com receitas baseadas no inventário do Meu Fitness, fotos quando disponíveis e gráficos obrigatórios do dia e de cada opção calculada. Use quando o usuário pedir uma recomendação de refeição, lanche ou receita; também sugere pratos quando o usuário pede explicitamente delivery. Não gerencia inventário, registra consumo nem planeja vários dias.
 ---
 
 # Recomendar o que comer agora
@@ -36,8 +36,11 @@ perfil ou entrevista inicial; comece com os dados disponíveis.
 
 ## Montar as opções
 
-Ofereça duas ou três opções quando o estoque permitir variedade adequada. Escolha
+Apresente **SEMPRE pelo menos três opções**, numeradas, em cada resposta de
+recomendação, inclusive delivery. Use três como mínimo, não como limite. Escolha
 porções considerando o contexto acessível e mostre seus números para comparação.
+Com estoque limitado, explore preparos, combinações e porções diferentes dos mesmos
+alimentos; não encerre com uma ou duas opções por conveniência.
 Não trate saldo parcial ou projeção como quantidade obrigatória a comer.
 
 - Use apenas ingredientes disponíveis no inventário ou explicitamente confirmados
@@ -47,9 +50,12 @@ Não trate saldo parcial ou projeção como quantidade obrigatória a comer.
 - Considere ingredientes básicos, produtos, sobras e preparos prontos. Respeite
   variedade, marca e estado cru/cozido; não presuma que uma sobra tem composição
   conhecida. Presença no estoque não garante quantidade suficiente para a porção.
-- Não force três opções semelhantes ou uma refeição inadequada ao pedido para
-  preencher a resposta. Se não houver boa opção, informe a limitação e peça
-  disponibilidade adicional. Não mude para delivery por iniciativa própria.
+- O mínimo de três opções não autoriza inventar disponibilidade, composição ou
+  pratos inadequados. Se o estoque ou os dados tornarem impossível completar três
+  opções viáveis, explicite quais propostas estão pendentes e o que falta para
+  viabilizá-las, junto das opções já resolvidas. Não apresente pendências como
+  receitas prontas para fazer. Com estoque vazio, informe o impedimento e peça
+  disponibilidade. Não mude para delivery por iniciativa própria.
 - Restrições explicitamente conhecidas na conversa continuam valendo; não invente
   preferências nem acrescente um fluxo de configuração de perfil.
 
@@ -147,11 +153,26 @@ barras empilhadas, use a cor do nutriente nas duas parcelas: opacidade de 30% pa
 restante já registrado e cor sólida com contorno para a refeição ou receita em destaque.
 Preserve hachuras para dados parciais.
 
-Use gráficos nativos quando disponíveis. Para imagens reproduzíveis com Python e
-Matplotlib no cliente, use [scripts/render_recommendations.py](scripts/render_recommendations.py):
+### Gerar e exibir os gráficos obrigatoriamente
+
+Os gráficos fazem parte da entrega: não basta descrever como seriam, listar seus
+valores, oferecer gerá-los depois, apresentar código ou fornecer links para PNGs.
+Antes da resposta final, gere e **exiba inline** o resumo do dia e uma simulação por
+opção calculada. Fotos são opcionais; gráficos não são opcionais por conveniência.
+
+Use um recurso nativo somente se ele realmente produzir e exibir os gráficos pedidos.
+Caso contrário, execute Python/Matplotlib com
+[scripts/render_recommendations.py](scripts/render_recommendations.py). Localize o
+arquivo a partir desta skill, não do diretório atual. Ele importa também
+`fitness-log-meal/scripts/render_summary.py`; preserve essa estrutura de diretórios
+irmãos ao copiar para um ambiente de execução. Use um diretório de saída persistente
+para os anexos da resposta (no ambiente de análise do ChatGPT, `/mnt/data/fitness-recipes`).
+Não use diretórios temporários que serão apagados antes da exibição.
+
+Exemplo de execução, substituindo os caminhos pelos arquivos realmente disponíveis:
 
 ```sh
-python scripts/render_recommendations.py recommendations.json output-directory
+python /caminho/skills/fitness-recommend-recipes/scripts/render_recommendations.py /mnt/data/recommendations.json /mnt/data/fitness-recipes
 ```
 
 Resolva o caminho a partir desta skill. O contrato JSON está no início do script:
@@ -160,9 +181,33 @@ Resolva o caminho a partir desta skill. O contrato JSON está no início do scri
 recebe `name` e `calculation` com o retorno de `diet_calculate_nutrients`.
 O script reutiliza campos, formatação e validação numérica do renderizador de
 registro de refeições, gera `day.png` e um `recipe-N.png` por opção, sem escrever no
-MCP. Mostre `day.png` antes das opções e cada simulação junto de sua receita.
-Não copie dados sintéticos de testes para respostas reais. Sem recursos gráficos,
-preserve os números e comparações em tabelas e indique a limitação brevemente.
+MCP. Ele também gera `charts.md` e imprime o Markdown de incorporação das imagens.
+Mostre `day.png` antes das opções e cada simulação junto de sua receita, copiando
+as incorporações de `charts.md` para a resposta **fora de blocos de código**.
+
+No ChatGPT com arquivos em `/mnt/data`, a forma de exibição é:
+
+```markdown
+![Calorias e nutrientes registrados no dia](sandbox:/mnt/data/fitness-recipes/day.png)
+![Consumo diário se escolher a opção 1](sandbox:/mnt/data/fitness-recipes/recipe-1.png)
+```
+
+Em clientes locais, use o caminho absoluto real do arquivo em `![descrição](caminho)`.
+Esses caminhos só podem ser usados depois de os respectivos arquivos serem gerados.
+Não use um link comum `[gráfico](...)` no lugar da imagem incorporada. Não dependa
+somente da saída da ferramenta de execução para apresentar os gráficos ao usuário.
+
+Se a execução falhar, leia o erro e corrija a causa (caminho, dependência ou entrada)
+e tente novamente quando houver correção possível. Sem Python/Matplotlib, tente o
+recurso gráfico disponível no cliente. Somente quando houver impossibilidade real,
+explique o erro/limitação específica, preserve os números em tabelas e deixe explícito
+quais gráficos não puderam ser exibidos. Não declare que foram renderizados.
+Não copie dados sintéticos de testes para respostas reais.
+
+Antes de concluir, confira: pelo menos três propostas; resumo do dia incorporado;
+um gráfico incorporado por opção calculada; todas as imagens referenciadas existem;
+cores fixas, unidades e alternativas independentes preservadas. Uma opção pendente
+por falta de composição não recebe gráfico com números inventados.
 
 Termine perguntando se a pessoa quer mais opções ou detalhes do preparo de alguma
 receita. Sugerir ou escolher uma opção não registra consumo. Esta skill não chama
