@@ -8,12 +8,13 @@ import (
 	"time"
 )
 
-// Inventory tracks presence only; catalog identity and nutritional data are resolved separately.
+// Inventory tracks presence and optional expiry; catalog identity and nutritional data are resolved separately.
 type InventoryItem struct {
-	Name      string `json:"name"`
-	Available bool   `json:"available"`
-	Version   int    `json:"version"`
-	UpdatedAt string `json:"updated_at"`
+	ExpiresOn *string `json:"expires_on"`
+	Name      string  `json:"name"`
+	Available bool    `json:"available"`
+	Version   int     `json:"version"`
+	UpdatedAt string  `json:"updated_at"`
 }
 
 type InventoryList struct {
@@ -29,7 +30,7 @@ type InventoryResult struct {
 }
 
 // Keep tombstones and operation results: retrying an old add must not undo a later removal.
-func (s *Store) SetInventory(ctx context.Context, key, hash, nameKey, name string, available bool) (InventoryResult, error) {
+func (s *Store) SetInventory(ctx context.Context, key, hash, nameKey, name string, available bool, expiresOn *string, expirySet bool) (InventoryResult, error) {
 	out := InventoryResult{Storage: "local"}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -52,11 +53,13 @@ func (s *Store) SetInventory(ctx context.Context, key, hash, nameKey, name strin
 		return out, err
 	}
 	now := time.Now().UTC().Format(time.RFC3339Nano)
-	err = tx.QueryRowContext(ctx, `INSERT INTO inventory(name_key,name,available,version,updated_at)
- VALUES(?,?,?,1,?) ON CONFLICT(name_key) DO UPDATE SET
+	err = tx.QueryRowContext(ctx, `INSERT INTO inventory(name_key,name,available,version,updated_at,expires_on)
+ VALUES(?,?,?,1,?,?) ON CONFLICT(name_key) DO UPDATE SET
+ expires_on=CASE WHEN ? THEN excluded.expires_on
+ WHEN inventory.available=0 AND excluded.available=1 THEN NULL ELSE inventory.expires_on END,
  available=excluded.available,version=inventory.version+1,updated_at=excluded.updated_at
- RETURNING name,available,version,updated_at`, nameKey, name, available, now).
-		Scan(&out.Item.Name, &out.Item.Available, &out.Item.Version, &out.Item.UpdatedAt)
+ RETURNING name,available,version,updated_at,expires_on`, nameKey, name, available, now, expiresOn, expirySet).
+		Scan(&out.Item.Name, &out.Item.Available, &out.Item.Version, &out.Item.UpdatedAt, &out.Item.ExpiresOn)
 	if err != nil {
 		return out, err
 	}
@@ -72,7 +75,7 @@ func (s *Store) SetInventory(ctx context.Context, key, hash, nameKey, name strin
 
 func (s *Store) ListInventory(ctx context.Context, limit, offset int) (InventoryList, error) {
 	out := InventoryList{Items: []InventoryItem{}, Storage: "local"}
-	rows, err := s.db.QueryContext(ctx, `SELECT name,available,version,updated_at FROM inventory
+	rows, err := s.db.QueryContext(ctx, `SELECT name,available,version,updated_at,expires_on FROM inventory
  WHERE available=1 ORDER BY name_key LIMIT ? OFFSET ?`, limit+1, offset)
 	if err != nil {
 		return out, err
@@ -80,7 +83,7 @@ func (s *Store) ListInventory(ctx context.Context, limit, offset int) (Inventory
 	defer rows.Close()
 	for rows.Next() {
 		var item InventoryItem
-		if err = rows.Scan(&item.Name, &item.Available, &item.Version, &item.UpdatedAt); err != nil {
+		if err = rows.Scan(&item.Name, &item.Available, &item.Version, &item.UpdatedAt, &item.ExpiresOn); err != nil {
 			return out, err
 		}
 		out.Items = append(out.Items, item)

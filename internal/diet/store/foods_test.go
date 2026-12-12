@@ -22,7 +22,7 @@ func TestVersionOneMigrationPreservesMealsAndRetries(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Reproduce the previous schema, including existing meals and request keys.
-	if _, err := s.db.Exec(`DROP TABLE foods; UPDATE schema_version SET version=1`); err != nil {
+	if _, err := s.db.Exec(`DROP TABLE foods; ALTER TABLE inventory DROP COLUMN expires_on; UPDATE schema_version SET version=1`); err != nil {
 		t.Fatal(err)
 	}
 	s.Close()
@@ -40,7 +40,7 @@ func TestVersionOneMigrationPreservesMealsAndRetries(t *testing.T) {
 		t.Fatalf("foods: %+v %v", foods, err)
 	}
 	var version int
-	if err := s.db.QueryRow(`SELECT version FROM schema_version`).Scan(&version); err != nil || version != 3 {
+	if err := s.db.QueryRow(`SELECT version FROM schema_version`).Scan(&version); err != nil || version != 4 {
 		t.Fatalf("schema %d %v", version, err)
 	}
 }

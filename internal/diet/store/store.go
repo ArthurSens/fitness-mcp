@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS requests(key TEXT PRIMARY KEY,hash TEXT NOT NULL,meal
 		return nil, err
 	}
 	var version int
-	if err = db.QueryRow(`SELECT version FROM schema_version`).Scan(&version); err != nil || (version != 1 && version != 2 && version != 3) {
+	if err = db.QueryRow(`SELECT version FROM schema_version`).Scan(&version); err != nil || (version < 1 || version > 4) {
 		_ = db.Close()
 		return nil, fmt.Errorf("versão de banco incompatível")
 	}
@@ -71,7 +71,10 @@ CREATE TABLE IF NOT EXISTS requests(key TEXT PRIMARY KEY,hash TEXT NOT NULL,meal
  version INTEGER NOT NULL, updated_at TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS inventory_requests (
  key TEXT PRIMARY KEY, hash TEXT NOT NULL, result TEXT NOT NULL);
- UPDATE schema_version SET version=3;`)
+ UPDATE schema_version SET version=4;`)
+	if err == nil && version < 4 {
+		_, err = tx.Exec("ALTER TABLE inventory ADD COLUMN expires_on TEXT")
+	}
 	if err != nil {
 		_ = tx.Rollback()
 		_ = db.Close()
