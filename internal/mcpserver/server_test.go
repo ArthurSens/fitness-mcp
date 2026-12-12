@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"github.com/ArthurSens/fitness-mcp/internal/diet/catalog"
 	"github.com/ArthurSens/fitness-mcp/internal/diet/service"
 	"github.com/ArthurSens/fitness-mcp/internal/diet/store"
@@ -111,6 +112,27 @@ func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
 	if len(stock["items"].([]any)) != 0 {
 		t.Fatal("old retry resurrected inventory")
 	}
+
+	// Exercise date/null/omission through MCP schema validation and JSON decoding.
+	for i, value := range []any{"2000-01-01", "omitted", nil} {
+		expiryArgs := map[string]any{"idempotency_key": fmt.Sprintf("expiry-%d", i), "action": "add", "name": "Alimento de teste"}
+		want := value
+		if value != "omitted" {
+			expiryArgs["expires_on"] = value
+		} else {
+			want = "2000-01-01"
+		}
+		result := call("diet_update_inventory", expiryArgs, false)
+		if result["item"].(map[string]any)["expires_on"] != want {
+			t.Fatalf("expiry update: %v", result)
+		}
+		listed := call("diet_list_inventory", map[string]any{}, false)
+		if listed["items"].([]any)[0].(map[string]any)["expires_on"] != want {
+			t.Fatalf("expiry list: %v", listed)
+		}
+	}
+	call("diet_update_inventory", map[string]any{"idempotency_key": "bad-expiry", "action": "add", "name": "Alimento de teste", "expires_on": "2026-02-30"}, true)
+	call("diet_update_inventory", map[string]any{"idempotency_key": "wrong-expiry-type", "action": "add", "name": "Alimento de teste", "expires_on": 123}, true)
 
 	saved := meal["meal"].(map[string]any)
 	if saved["nutrients"].(map[string]any)["calories_kcal"] != float64(300) {

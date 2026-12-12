@@ -145,7 +145,7 @@ Veja [configuração, autenticação Garmin no container e teste no ChatGPT](doc
 | Ferramenta | Função |
 | --- | --- |
 | `connection_status` | Estado local do SQLite, catálogo e presença da sessão Garmin |
-| `diet_list_inventory` | Lista alimentos disponíveis, com paginação e última atualização |
+| `diet_list_inventory` | Lista alimentos disponíveis, com validade opcional, paginação e última atualização |
 | `diet_update_inventory` | Marca presença (`add`) ou ausência (`remove`) por nome, com chave idempotente |
 | `diet_calculate_nutrients` | Calcula ingredientes e total sem registrar refeição ou alterar inventário |
 | `diet_search_foods` | Busca TACO, catálogo adicional e alimentos cadastrados |
@@ -191,10 +191,20 @@ uma refeição recalcula com o catálogo atual; editar apenas notas/horário pre
 o snapshot nutricional. Quantidades estimadas podem ser marcadas `estimated`.
 Totais representam apenas o que foi registrado. Veja [dados nutricionais](docs/nutrition-data.md).
 
-O inventário guarda apenas presença, incluindo sobras, preparos, óleos e temperos;
-não controla quantidades e não sofre baixa ao registrar refeições. Só declarações
-explícitas de disponibilidade/compra ou de que um alimento acabou devem alterá-lo.
-`diet_update_inventory` recebe `idempotency_key`, `action` (`add`/`remove`) e `name`.
+O inventário guarda presença e validade opcional por alimento, incluindo sobras,
+preparos, óleos e temperos; não controla quantidades e não sofre baixa ao registrar
+refeições. Só declarações explícitas de disponibilidade/compra, validade ou de que
+um alimento acabou devem alterá-lo.
+`diet_update_inventory` recebe `idempotency_key`, `action` (`add`/`remove`), `name`
+e, opcionalmente, `expires_on` (data válida `YYYY-MM-DD`). Uma data substitui a
+anterior; omitir preserva enquanto o item continua disponível; `null` apaga.
+Ao readicionar um item removido sem informar data, a validade fica desconhecida.
+`diet_list_inventory` e o resultado da atualização retornam `expires_on` como data
+ou `null`. Datas passadas são aceitas e itens vencidos continuam disponíveis.
+Bancos existentes são migrados automaticamente, com validade inicialmente desconhecida.
+A skill de receitas considera a validade para reduzir desperdício como critério
+complementar à alimentação balanceada, ingestão e gasto do dia. Pode usar alimentos
+vencidos, informando quais são e há quantos dias venceram.
 Nomes normalizam caixa, acentos e espaços, sem unir marcas ou preparos diferentes.
 Um retry retorna o resultado original sem desfazer alterações posteriores; consulte
 `diet_list_inventory` para o estado atual e siga `next_offset` até null.

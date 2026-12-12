@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"reflect"
 	"testing"
@@ -22,7 +23,7 @@ func TestCalculateMatchesRecordWithoutSideEffects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = s.UpdateInventory(ctx, InventoryUpdateInput{"stock", "add", "Bebida de teste"})
+	_, err = s.UpdateInventory(ctx, InventoryUpdateInput{IdempotencyKey: "stock", Action: "add", Name: "Bebida de teste"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +69,7 @@ func TestInventoryPresencePaginationPersistenceAndReplay(t *testing.T) {
 	ctx := context.Background()
 	set := func(key, action, name string) store.InventoryResult {
 		t.Helper()
-		out, err := s.UpdateInventory(ctx, InventoryUpdateInput{key, action, name})
+		out, err := s.UpdateInventory(ctx, InventoryUpdateInput{IdempotencyKey: key, Action: action, Name: name})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -91,7 +92,7 @@ func TestInventoryPresencePaginationPersistenceAndReplay(t *testing.T) {
 	if !replay.Replayed || !reflect.DeepEqual(first.Item, replay.Item) {
 		t.Fatalf("replay: %+v", replay)
 	}
-	if _, err = s.UpdateInventory(ctx, InventoryUpdateInput{"buy-rice", "remove", "arroz cozido"}); !errors.Is(err, store.ErrKeyConflict) {
+	if _, err = s.UpdateInventory(ctx, InventoryUpdateInput{IdempotencyKey: "buy-rice", Action: "remove", Name: "arroz cozido"}); !errors.Is(err, store.ErrKeyConflict) {
 		t.Fatalf("key reuse: %v", err)
 	}
 	// Check durable state through a fresh database handle, not a service cache.
@@ -117,12 +118,81 @@ func TestInventoryPresencePaginationPersistenceAndReplay(t *testing.T) {
 	set("accent", "add", "Maçã")
 	set("no-accent", "remove", "maca")
 	set("remove-absent", "remove", "Morango")
-	for _, in := range []InventoryUpdateInput{{"", "add", "Ovo"}, {"bad-action", "subtract", "Ovo"}, {"bad-name", "add", " "}} {
+	for _, in := range []InventoryUpdateInput{{Action: "add", Name: "Ovo"}, {IdempotencyKey: "bad-action", Action: "subtract", Name: "Ovo"}, {IdempotencyKey: "bad-name", Action: "add", Name: " "}} {
 		if _, err = s.UpdateInventory(ctx, in); err == nil {
 			t.Fatalf("accepted invalid input: %+v", in)
 		}
 	}
 	if _, err = s.ListInventory(ctx, InventoryListInput{Offset: -1}); err == nil {
 		t.Fatal("negative offset")
+	}
+}
+
+func TestInventoryExpiryLifecycle(t *testing.T) {
+	s, path := fixture(t)
+	ctx := context.Background()
+	update := func(raw string, want *string) store.InventoryResult {
+		t.Helper()
+		var in InventoryUpdateInput
+		if err := json.Unmarshal([]byte(raw), &in); err != nil {
+			t.Fatal(err)
+		}
+		out, err := s.UpdateInventory(ctx, in)
+		if err != nil || !reflect.DeepEqual(out.Item.ExpiresOn, want) {
+			t.Fatalf("update %s: %+v %v", raw, out, err)
+		}
+		return out
+	}
+	oldDate, newDate := "2000-01-01", "2028-02-29"
+	first := update(`{"idempotency_key":"expiry-add","action":"add","name":"Iogurte","expires_on":"2000-01-01"}`, &oldDate)
+	update(`{"idempotency_key":"expiry-preserve","action":"add","name":"iogurte"}`, &oldDate)
+	update(`{"idempotency_key":"expiry-replace","action":"add","name":"iogurte","expires_on":"2028-02-29"}`, &newDate)
+	// Expired items remain listed; expiry survives reopening the database.
+	db, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	s.Store = db
+	list, err := s.ListInventory(ctx, InventoryListInput{})
+	if err != nil || len(list.Items) != 1 || !reflect.DeepEqual(list.Items[0].ExpiresOn, &newDate) {
+		t.Fatalf("persisted expiry: %+v %v", list, err)
+	}
+	update(`{"idempotency_key":"expiry-clear","action":"add","name":"iogurte","expires_on":null}`, nil)
+	replay := update(`{"idempotency_key":"expiry-add","action":"add","name":"IOGURTE","expires_on":"2000-01-01"}`, &oldDate)
+	if !replay.Replayed || !reflect.DeepEqual(first.Item, replay.Item) {
+		t.Fatalf("replay changed: %+v", replay)
+	}
+	list, err = s.ListInventory(ctx, InventoryListInput{})
+	if err != nil || list.Items[0].ExpiresOn != nil {
+		t.Fatalf("retry reapplied expiry: %+v %v", list, err)
+	}
+	for _, raw := range []string{
+		`{"idempotency_key":"expiry-add","action":"add","name":"iogurte","expires_on":"2028-02-29"}`,
+		`{"idempotency_key":"expiry-preserve","action":"add","name":"iogurte","expires_on":null}`,
+		`{"idempotency_key":"expiry-clear","action":"add","name":"iogurte"}`,
+	} {
+		var in InventoryUpdateInput
+		if err := json.Unmarshal([]byte(raw), &in); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.UpdateInventory(ctx, in); !errors.Is(err, store.ErrKeyConflict) {
+			t.Fatalf("expected conflict: %v", err)
+		}
+	}
+	update(`{"idempotency_key":"expiry-reset","action":"add","name":"iogurte","expires_on":"2000-01-01"}`, &oldDate)
+	list, err = s.ListInventory(ctx, InventoryListInput{})
+	if err != nil || len(list.Items) != 1 || !reflect.DeepEqual(list.Items[0].ExpiresOn, &oldDate) {
+		t.Fatalf("expired item missing: %+v %v", list, err)
+	}
+	update(`{"idempotency_key":"expiry-remove","action":"remove","name":"iogurte"}`, &oldDate)
+	update(`{"idempotency_key":"expiry-readd","action":"add","name":"iogurte"}`, nil)
+	update(`{"idempotency_key":"expiry-remove-again","action":"remove","name":"iogurte"}`, nil)
+	update(`{"idempotency_key":"expiry-readd-dated","action":"add","name":"iogurte","expires_on":"2028-02-29"}`, &newDate)
+	for _, date := range []string{"", "2027-02-29", "2026-13-01", "2026-1-01", "2026-01-01T00:00:00Z"} {
+		in := InventoryUpdateInput{IdempotencyKey: "bad-date", Action: "add", Name: "Iogurte", ExpiresOn: &date}
+		if _, err := s.UpdateInventory(ctx, in); err == nil {
+			t.Fatalf("accepted invalid date %q", date)
+		}
 	}
 }
