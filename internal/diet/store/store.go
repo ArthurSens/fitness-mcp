@@ -255,7 +255,7 @@ type Totals struct {
 }
 
 func (s *Store) Totals(ctx context.Context, start, end int64) (Totals, error) {
-	out := Totals{Nutrients: domain.ZeroNutrients(), Storage: "local", Coverage: "Somente refeições registradas neste MCP; não inclui registros externos nem comprova que todas as refeições foram informadas."}
+	out := Totals{Nutrients: domain.ZeroNutrients(), Storage: "local", Coverage: "Somente refeições registradas neste MCP; não comprova que todas as refeições foram informadas."}
 	rows, err := s.db.QueryContext(ctx, `SELECT body FROM meals WHERE occurred_at>=? AND occurred_at<?`, start, end)
 	if err != nil {
 		return out, err

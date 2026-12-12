@@ -52,8 +52,8 @@ func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
 		t.Fatalf("tools %d", len(list.Tools))
 	}
 	for _, tool := range list.Tools {
-		if strings.Contains(tool.Name, "dietbox") || strings.Contains(tool.Name, "meal_plan") {
-			t.Fatalf("legacy tool %s", tool.Name)
+		if tool.Name != "connection_status" && !strings.HasPrefix(tool.Name, "diet_") && !strings.HasPrefix(tool.Name, "garmin_") {
+			t.Fatalf("unexpected tool prefix: %s", tool.Name)
 		}
 		if tool.Name == "diet_calculate_nutrients" || tool.Name == "diet_list_inventory" || tool.Name == "diet_list_kitchen_equipment" {
 			if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {

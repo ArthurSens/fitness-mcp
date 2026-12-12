@@ -4,18 +4,9 @@ Implementação inicial em 06/12/2026.
 
 ## Projetos ArthurSens
 
-- `diet-box-mcp`, baseline `739ea5ac9942d9d4217269e3d586a2a87f4a43fd`:
-  núcleo Go de catálogo, domínio, serviços, SQLite e testes, incluindo melhorias
-  locais de cadastro/correção de alimentos ainda não commitadas no repositório de
-  origem. Os imports foram movidos para `internal/diet/`; a integração Dietbox
-  não foi importada. O schema alimentar SQLite é compatível.
 - `garmin-mcp`, commit `7c8fe3542cc3bb0872163b64ec5d0c0a145b5327`:
   contratos das 16 ferramentas, schemas de entrada e comportamentos de paginação,
   falhas parciais e journal de escritas foram portados de Python para Go.
-
-Não foram importados credenciais, sessões, refeições pessoais ou bancos de execução.
-Os projetos anteriores não foram alterados. O histórico Git completo não foi unido;
-estes commits identificam as bases de origem.
 
 ## Dependências e código adaptado
 
