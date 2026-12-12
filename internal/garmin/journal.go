@@ -26,14 +26,14 @@ func openJournal(ctx context.Context, dir, key, operation string, args any) (*jo
 	if err != nil {
 		return nil, err
 	}
-	f.Close()
+	_ = f.Close()
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
 	j := &journal{db: db, key: key, state: map[string]json.RawMessage{}}
-	fail := func(e error) (*journal, error) { db.Close(); return nil, e }
+	fail := func(e error) (*journal, error) { _ = db.Close(); return nil, e }
 	if _, err = db.ExecContext(ctx, `PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS operations(key TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, state TEXT NOT NULL)`); err != nil {
 		return fail(err)
 	}
@@ -55,9 +55,10 @@ func openJournal(ctx context.Context, dir, key, operation string, args any) (*jo
 	hash := fmt.Sprintf("%x", sha256.Sum256(raw))
 	var old, state string
 	err = db.QueryRowContext(ctx, "SELECT fingerprint,state FROM operations WHERE key=?", key).Scan(&old, &state)
-	if err == sql.ErrNoRows {
+	switch err {
+	case sql.ErrNoRows:
 		_, err = db.ExecContext(ctx, "INSERT INTO operations VALUES(?,?,?)", key, hash, "{}")
-	} else if err == nil {
+	case nil:
 		if old != hash {
 			return fail(failure("idempotency_conflict", "Chave já utilizada com outros argumentos."))
 		}

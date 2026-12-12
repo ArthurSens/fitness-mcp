@@ -32,7 +32,7 @@ func TestInventoryVersionThreeMigrationPreservesStateAndReplay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 	ctx := context.Background()
 	list, err := s.ListInventory(ctx, 1, 0)
 	if err != nil || len(list.Items) != 1 || list.Items[0].ExpiresOn != nil || list.Items[0].Version != 1 {

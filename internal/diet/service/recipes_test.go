@@ -100,7 +100,7 @@ func TestInventoryPresencePaginationPersistenceAndReplay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	s.Store = db
 	all, err := s.ListInventory(ctx, InventoryListInput{})
 	if err != nil || len(all.Items) != 2 {
@@ -152,7 +152,7 @@ func TestInventoryExpiryLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	s.Store = db
 	list, err := s.ListInventory(ctx, InventoryListInput{})
 	if err != nil || len(list.Items) != 1 || !reflect.DeepEqual(list.Items[0].ExpiresOn, &newDate) {

@@ -25,12 +25,12 @@ func TestVersionOneMigrationPreservesMealsAndRetries(t *testing.T) {
 	if _, err := s.db.Exec(`DROP TABLE foods; ALTER TABLE inventory DROP COLUMN expires_on; UPDATE schema_version SET version=1`); err != nil {
 		t.Fatal(err)
 	}
-	s.Close()
+	_ = s.Close()
 	s, err = Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 	replay, found, err := s.Replay(ctx, "old-key", "old-hash")
 	if err != nil || !found || !reflect.DeepEqual(replay, saved) {
 		t.Fatalf("migration altered meal/retry: %+v %v", replay, err)

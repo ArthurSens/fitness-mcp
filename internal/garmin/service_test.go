@@ -37,11 +37,11 @@ func TestDailyPaginationPartialAndRateLimit(t *testing.T) {
 		switch r.URL.Query().Get("date") {
 		case "2026-11-02":
 			w.WriteHeader(404)
-			fmt.Fprint(w, "PRIVATE DATA")
+			_, _ = fmt.Fprint(w, "PRIVATE DATA")
 		case "2026-11-03":
 			w.WriteHeader(429)
 		default:
-			fmt.Fprint(w, `{"newGarminField":123}`)
+			_, _ = fmt.Fprint(w, `{"newGarminField":123}`)
 		}
 	})
 	out, err := execute(s, "get_sleep", `{"start_date":"2026-11-01","end_date":"2026-11-07","page_days":2}`)
@@ -68,7 +68,7 @@ func TestActivityPaginationAndNativeIDs(t *testing.T) {
 		if q.Get("start") != "3" || q.Get("limit") != "3" || q.Get("activityType") != "strength_training" || q.Get("sortOrder") != "asc" {
 			t.Errorf("query %v", q)
 		}
-		fmt.Fprint(w, `[{"activityId":9007199254740993},{"activityId":2},{"activityId":3}]`)
+		_, _ = fmt.Fprint(w, `[{"activityId":9007199254740993},{"activityId":2},{"activityId":3}]`)
 	})
 	out, err := execute(s, "list_activities", `{"start_date":"2026-11-01","end_date":"2026-11-30","offset":3,"limit":2,"activity_type":"strength_training"}`)
 	raw, _ := json.Marshal(out)
@@ -85,14 +85,14 @@ func TestWorkoutReplayAndResumeAfterRejectedSchedule(t *testing.T) {
 		switch r.URL.Path {
 		case "/workout-service/workout":
 			uploads++
-			fmt.Fprint(w, `{"workoutId":123}`)
+			_, _ = fmt.Fprint(w, `{"workoutId":123}`)
 		case "/workout-service/schedule/123":
 			schedules++
 			if schedules == 1 {
 				w.WriteHeader(429)
-				fmt.Fprint(w, "PRIVATE")
+				_, _ = fmt.Fprint(w, "PRIVATE")
 			} else {
-				fmt.Fprint(w, `{"workoutScheduleId":456}`)
+				_, _ = fmt.Fprint(w, `{"workoutScheduleId":456}`)
 			}
 		default:
 			t.Errorf("unexpected %s", r.URL.Path)
@@ -130,11 +130,11 @@ func TestUncertainWriteIsNotRepeated(t *testing.T) {
 			s := testService(t, func(w http.ResponseWriter, r *http.Request) {
 				calls++
 				if stage == "schedule" && r.URL.Path == "/workout-service/workout" {
-					fmt.Fprint(w, `{"workoutId":123}`)
+					_, _ = fmt.Fprint(w, `{"workoutId":123}`)
 					return
 				}
 				w.WriteHeader(500)
-				fmt.Fprint(w, "SECRET")
+				_, _ = fmt.Fprint(w, "SECRET")
 			})
 			_, err := execute(s, "create_workout", workout)
 			if SafeError(err).Code != "mutation_incomplete" {
@@ -151,11 +151,14 @@ func TestWeightTimezoneAndFitConfirmation(t *testing.T) {
 	s := testService(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/weight-service/user-weight" {
 			var body map[string]any
-			json.NewDecoder(r.Body).Decode(&body)
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Error(err)
+				return
+			}
 			if body["dateTimestamp"] != "2026-11-30T22:00:00.000" || body["unitKey"] != "kg" {
 				t.Errorf("body %v", body)
 			}
-			fmt.Fprint(w, `{}`)
+			_, _ = fmt.Fprint(w, `{}`)
 			return
 		}
 		if r.URL.Path != "/upload-service/upload" {
@@ -174,7 +177,7 @@ func TestWeightTimezoneAndFitConfirmation(t *testing.T) {
 			t.Errorf("invalid FIT")
 		}
 		// An accepted upload is not proof of a completed import.
-		fmt.Fprint(w, `{"detailedImportResult":{"successes":[],"failures":[]}}`)
+		_, _ = fmt.Fprint(w, `{"detailedImportResult":{"successes":[],"failures":[]}}`)
 	})
 	out, err := execute(s, "record_body_measurement", `{"idempotency_key":"weight","occurred_at":"2026-12-01T01:00:00Z","weight_kg":76.3}`)
 	if err != nil || out.(map[string]any)["date"] != "2026-11-30" {

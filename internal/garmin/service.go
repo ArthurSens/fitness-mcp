@@ -338,7 +338,7 @@ func (s *Service) mutate(ctx context.Context, b Backend, name string, in Input) 
 	if err != nil {
 		return nil, err
 	}
-	defer j.db.Close()
+	defer func() { _ = j.db.Close() }()
 	if raw, ok := j.state["result"]; ok {
 		var result map[string]any
 		if json.Unmarshal(raw, &result) != nil {
@@ -370,7 +370,9 @@ func (s *Service) mutate(ctx context.Context, b Backend, name string, in Input) 
 			break
 		}
 		var saved map[string]string
-		json.Unmarshal(uploaded, &saved)
+		if json.Unmarshal(uploaded, &saved) != nil {
+			return nil, failure("journal_invalid", "Registro de operação inválido.")
+		}
 		result = map[string]any{"created": true, "workout_id": saved["workoutId"], "scheduled": false}
 		if in.ScheduledDate != "" {
 			raw, e := j.step("schedule", func() (any, error) {
@@ -416,7 +418,7 @@ func (s *Service) mutate(ctx context.Context, b Backend, name string, in Input) 
 		})
 		err = e
 		if err == nil {
-			json.Unmarshal(raw, &result)
+			err = json.Unmarshal(raw, &result)
 		}
 	case "record_body_measurement":
 		raw, e := j.step("record", func() (any, error) {
@@ -443,7 +445,7 @@ func (s *Service) mutate(ctx context.Context, b Backend, name string, in Input) 
 		})
 		err = e
 		if err == nil {
-			json.Unmarshal(raw, &result)
+			err = json.Unmarshal(raw, &result)
 		}
 	default:
 		return nil, invalid("ferramenta")

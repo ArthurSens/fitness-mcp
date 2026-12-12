@@ -36,7 +36,7 @@ func (s *Store) SetInventory(ctx context.Context, key, hash, nameKey, name strin
 	if err != nil {
 		return out, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	var oldHash, raw string
 	err = tx.QueryRowContext(ctx, `SELECT hash,result FROM inventory_requests WHERE key=?`, key).Scan(&oldHash, &raw)
 	if err == nil {
@@ -80,7 +80,7 @@ func (s *Store) ListInventory(ctx context.Context, limit, offset int) (Inventory
 	if err != nil {
 		return out, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var item InventoryItem
 		if err = rows.Scan(&item.Name, &item.Available, &item.Version, &item.UpdatedAt, &item.ExpiresOn); err != nil {

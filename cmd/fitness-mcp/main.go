@@ -93,7 +93,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	diet := &service.Service{Catalog: c, Store: db, Location: loc}
 	g := &garmin.Service{DataDir: garminDir, TokenFile: tokens, Location: loc}
 	if command == "doctor" {
@@ -173,9 +173,9 @@ func login(ctx context.Context, dataDir, tokenFile string) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(f.Name())
+	defer func() { _ = os.Remove(f.Name()) }()
 	if _, err = f.Write(raw); err != nil {
-		f.Close()
+		_ = f.Close()
 		return err
 	}
 	if err = f.Close(); err != nil {

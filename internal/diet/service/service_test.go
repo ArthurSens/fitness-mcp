@@ -26,7 +26,7 @@ func fixture(t *testing.T) (*Service, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db.Close() })
+	t.Cleanup(func() { _ = db.Close() })
 	c, err := catalog.New("")
 	if err != nil {
 		t.Fatal(err)
@@ -111,7 +111,7 @@ func TestInclusiveLocalDatesAndTotalsIgnorePagination(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	s.Store = db
 	total, err = s.Totals(ctx, domain.Range{StartDate: "2026-11-29", EndDate: "2026-11-29"})
 	if err != nil || total.Meals != 107 {
@@ -178,7 +178,10 @@ func TestSnapshotPreservedAndOptimisticUpdate(t *testing.T) {
 	}
 	encoded, _ := json.Marshal(updated)
 	var fields map[string]any
-	json.Unmarshal(encoded, &fields)
+	if err := json.Unmarshal(encoded, &fields); err != nil {
+		t.Error(err)
+		return
+	}
 	if _, ok := fields["source"]; ok {
 		t.Fatal("unrequested source stored")
 	}

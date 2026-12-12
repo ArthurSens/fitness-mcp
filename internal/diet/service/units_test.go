@@ -37,7 +37,10 @@ func TestVolumePartialNutrientsAndSnapshots(t *testing.T) {
 	}
 	encoded, _ := json.Marshal(meal)
 	var wire map[string]any
-	json.Unmarshal(encoded, &wire)
+	if err := json.Unmarshal(encoded, &wire); err != nil {
+		t.Error(err)
+		return
+	}
 	if wire["nutrients"].(map[string]any)["fiber_g"] != nil {
 		t.Fatal("unknown serialized as zero")
 	}
@@ -57,7 +60,7 @@ func TestVolumePartialNutrientsAndSnapshots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	s.Store = db
 	replay, err := s.Record(ctx, mealInput)
 	if err != nil || !replay.Replayed || !reflect.DeepEqual(replay.Meal, meal) {

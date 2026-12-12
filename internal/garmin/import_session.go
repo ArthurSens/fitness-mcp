@@ -111,13 +111,13 @@ func ImportSession(ctx context.Context, dataDir, tokenFile string, input io.Read
 	if err != nil {
 		return fmt.Errorf("não foi possível preparar sessão")
 	}
-	defer os.Remove(f.Name())
+	defer func() { _ = os.Remove(f.Name()) }()
 	if _, err = f.Write(encoded); err != nil {
-		f.Close()
+		_ = f.Close()
 		return fmt.Errorf("não foi possível salvar sessão")
 	}
 	if err = f.Sync(); err != nil {
-		f.Close()
+		_ = f.Close()
 		return fmt.Errorf("não foi possível persistir sessão")
 	}
 	if err = f.Close(); err != nil {
