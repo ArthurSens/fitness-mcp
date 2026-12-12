@@ -147,6 +147,8 @@ Veja [configuração, autenticação Garmin no container e teste no ChatGPT](doc
 | `connection_status` | Estado local do SQLite, catálogo e presença da sessão Garmin |
 | `diet_list_inventory` | Lista alimentos disponíveis, com validade opcional, paginação e última atualização |
 | `diet_update_inventory` | Marca presença (`add`) ou ausência (`remove`) por nome, com chave idempotente |
+| `diet_list_kitchen_equipment` | Lista utensílios e eletrodomésticos disponíveis em uma cozinha, com descrição opcional e paginação |
+| `diet_update_kitchen_equipment` | Cadastra, descreve ou remove disponibilidade por declaração explícita, com chave idempotente |
 | `diet_calculate_nutrients` | Calcula ingredientes e total sem registrar refeição ou alterar inventário |
 | `diet_search_foods` | Busca TACO, catálogo adicional e alimentos cadastrados |
 | `diet_create_food` / `diet_update_food` | Cadastro/correção por base nutricional em g ou ml |
@@ -208,9 +210,40 @@ vencidos, informando quais são e há quantos dias venceram.
 Nomes normalizam caixa, acentos e espaços, sem unir marcas ou preparos diferentes.
 Um retry retorna o resultado original sem desfazer alterações posteriores; consulte
 `diet_list_inventory` para o estado atual e siga `next_offset` até null.
-Não há skill de gerenciamento de estoque nesta versão; a de receitas apenas o lê.
+Não há skill de gerenciamento de estoque de alimentos nesta versão; a de receitas apenas o lê.
 `diet_calculate_nutrients` recebe `items` no mesmo formato do registro e retorna
 `items` calculados e `nutrients`, sem exigir horário ou chave e sem criar consumo.
+
+### Utensílios e eletrodomésticos
+
+O inventário de uma única cozinha fica no mesmo SQLite, separado dos alimentos.
+`diet_list_kitchen_equipment` lista apenas itens disponíveis, com `name`,
+`description` (texto ou null), `available`, `version`, `updated_at`, `storage=local`
+e paginação por `limit`/`offset`; siga `next_offset` até null. A descrição e a última
+atualização refletem declarações, não especificações verificadas ou disponibilidade atual.
+
+`diet_update_kitchen_equipment` recebe `idempotency_key`, `action` (`add`/`remove`),
+`name` e `description` opcional. Em `add`, a descrição substitui o texto completo;
+omitir preserva enquanto disponível, null ou texto vazio apaga. Ao complementar,
+preserve os detalhes conhecidos. `remove` não aceita descrição. Readição sem nova
+descrição começa com características desconhecidas. Nomes normalizam apenas caixa,
+acentos e espaços; sinônimos não são unidos automaticamente e itens como panela
+grande e pequena permanecem distintos. Replays retornam o resultado original sem
+reaplicar a alteração; consulte a listagem para obter o estado atual.
+
+Cadastro, atualização e remoção ocorrem pela conversa, somente por declarações
+explícitas, sem skill adicional. Consulte a listagem antes de alterar e esclareça
+ambiguidades. Para vários itens, cada operação tem sua chave: confirme sucessos e
+pergunte somente pelas pendências. Empréstimos pontuais de itens de terceiros valem
+apenas no contexto. Há somente disponível ou removido, sem quantidades ou manutenção.
+
+A skill de sugestões consulta utensílios, adapta técnicas, etapas e porções quando
+viável e pergunta pelos itens necessários ainda não confirmados, inclusive básicos.
+Pode apresentar opções viáveis junto de propostas pendentes. Detalhes técnicos são
+perguntados apenas quando determinam a viabilidade. Respostas afirmativas explícitas
+de disponibilidade permitem cadastro; não se inventam especificações. Delivery não
+exige esse inventário. A skill de registro de refeições não foi alterada.
+Bancos existentes são migrados automaticamente, com inventário de utensílios vazio.
 
 ## Migração dos projetos anteriores
 
@@ -250,8 +283,8 @@ conforme a [integração oficial](https://github.com/golangci/golangci-lint-acti
 Os testes usam SQLite temporário, SDK MCP real e HTTP simulado. Cobrem refeições,
 cadastros, migração do schema alimentar, concorrência, paginação, falhas parciais,
 isolamento entre módulos, replay após reinício, escritas incertas e bytes/CRC do FIT.
-O smoke test inicia o binário por stdio com diretório temporário, descobre as 28
-ferramentas, verifica inventário, calcula uma sugestão sem consumo e registra uma
+O smoke test inicia o binário por stdio com diretório temporário, descobre as 30
+ferramentas, verifica inventários de alimentos e utensílios, calcula uma sugestão sem consumo e registra uma
 refeição sintética sem conta Garmin.
 
 Autenticação, leitura paginada de sono, listagem de atividades e resumo de uma

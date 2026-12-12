@@ -9,7 +9,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const Version = "0.3.0"
+const Version = "0.4.0"
 
 type Empty struct{}
 type SearchInput struct {
@@ -24,6 +24,14 @@ func Register(server *mcp.Server, s *service.Service) {
 	write := func(name, desc string, destructive bool) *mcp.Tool {
 		return &mcp.Tool{Name: name, Description: desc, Annotations: &mcp.ToolAnnotations{DestructiveHint: &destructive, IdempotentHint: true}}
 	}
+	mcp.AddTool(server, read("diet_list_kitchen_equipment", "Lista utensílios e eletrodomésticos declarados disponíveis em uma única cozinha, separados dos alimentos. Retorna nome, descrição opcional (null quando desconhecida), disponibilidade, versão, updated_at e storage=local. Descrição é contexto declarado, não ficha técnica verificada. updated_at é a última declaração, não uma verificação atual. Ausência não comprova que o usuário não possui o item; falha não significa inventário vazio. Siga next_offset até null."), func(ctx context.Context, _ *mcp.CallToolRequest, in service.EquipmentListInput) (*mcp.CallToolResult, store.EquipmentList, error) {
+		out, err := s.ListEquipment(ctx, in)
+		return nil, out, err
+	})
+	mcp.AddTool(server, write("diet_update_kitchen_equipment", "Cadastra/atualiza (add) ou remove disponibilidade (remove) de um utensílio ou eletrodoméstico, somente por declaração explícita do usuário, inclusive resposta afirmativa a uma pergunta de disponibilidade. Consulte diet_list_kitchen_equipment antes de alterar para resolver possíveis sinônimos; pergunte se houver ambiguidade. Não una nomes diferentes automaticamente. Caixa, acentos e espaços são normalizados. Menções indiretas, hipóteses e empréstimos pontuais não autorizam cadastro permanente. Em add, description é opcional e substitui o texto completo; ao complementar preserve os demais detalhes conhecidos, sem inventar especificações. Omitir preserva enquanto disponível; null/texto vazio apaga. Readição sem descrição não recupera a antiga. remove não aceita description. Para vários itens, faça uma operação e chave por item; confirme sucessos e esclareça somente pendências. Reutilize idempotency_key e conteúdo em retry: retorna o resultado original sem reaplicar a ação; consulte a listagem para o estado atual. Não altera alimentos ou refeições nem interpreta receitas.", true), func(ctx context.Context, _ *mcp.CallToolRequest, in service.EquipmentUpdateInput) (*mcp.CallToolResult, store.EquipmentResult, error) {
+		out, err := s.UpdateEquipment(ctx, in)
+		return nil, out, err
+	})
 	mcp.AddTool(server, read("diet_list_inventory", "Lista somente alimentos disponíveis no inventário local: ingredientes, produtos, sobras e preparos. Guarda presença e validade opcional em expires_on (YYYY-MM-DD ou null), sem quantidades ou baixa automática. Itens vencidos continuam na listagem. Não comprova composição nutricional nem estoque atualizado; updated_at é a última declaração. Siga next_offset até null."), func(ctx context.Context, _ *mcp.CallToolRequest, in service.InventoryListInput) (*mcp.CallToolResult, store.InventoryList, error) {
 		out, err := s.ListInventory(ctx, in)
 		return nil, out, err

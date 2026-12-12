@@ -48,14 +48,14 @@ func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Tools) != 28 {
+	if len(list.Tools) != 30 {
 		t.Fatalf("tools %d", len(list.Tools))
 	}
 	for _, tool := range list.Tools {
 		if strings.Contains(tool.Name, "dietbox") || strings.Contains(tool.Name, "meal_plan") {
 			t.Fatalf("legacy tool %s", tool.Name)
 		}
-		if tool.Name == "diet_calculate_nutrients" || tool.Name == "diet_list_inventory" {
+		if tool.Name == "diet_calculate_nutrients" || tool.Name == "diet_list_inventory" || tool.Name == "diet_list_kitchen_equipment" {
 			if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
 				t.Fatalf("missing read-only hint: %s", tool.Name)
 			}
@@ -85,6 +85,33 @@ func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
 	}
 	call("garmin_get_sleep", map[string]any{"start_date": "2026-12-01", "end_date": "2026-12-01"}, true)
 	call("connection_status", map[string]any{}, false)
+	// Check description omission/null and replay through the actual MCP schemas.
+	for i, value := range []any{"5 litros", "omitted", nil} {
+		equipmentArgs := map[string]any{"idempotency_key": fmt.Sprintf("equipment-%d", i), "action": "add", "name": "Air fryer"}
+		want := value
+		if value == "omitted" {
+			want = "5 litros"
+		} else {
+			equipmentArgs["description"] = value
+		}
+		result := call("diet_update_kitchen_equipment", equipmentArgs, false)
+		if result["item"].(map[string]any)["description"] != want {
+			t.Fatalf("equipment description: %v", result)
+		}
+		listed := call("diet_list_kitchen_equipment", map[string]any{}, false)
+		if listed["storage"] != "local" || len(listed["items"].([]any)) != 1 || listed["items"].([]any)[0].(map[string]any)["description"] != want {
+			t.Fatalf("equipment list: %v", listed)
+		}
+	}
+	call("diet_update_kitchen_equipment", map[string]any{"idempotency_key": "equipment-remove", "action": "remove", "name": "Air fryer"}, false)
+	replayedEquipment := call("diet_update_kitchen_equipment", map[string]any{"idempotency_key": "equipment-0", "action": "add", "name": "air fryer", "description": "5 litros"}, false)
+	if replayedEquipment["replayed"] != true || len(call("diet_list_kitchen_equipment", map[string]any{}, false)["items"].([]any)) != 0 {
+		t.Fatal("equipment retry reapplied an old action")
+	}
+	readded := call("diet_update_kitchen_equipment", map[string]any{"idempotency_key": "equipment-readd", "action": "add", "name": "Air fryer"}, false)
+	if readded["item"].(map[string]any)["description"] != nil {
+		t.Fatal("readd recovered old description")
+	}
 	food := call("diet_create_food", map[string]any{"idempotency_key": "food-1", "food": map[string]any{"name": "Alimento de teste", "source": "rótulo sintético", "per_100g": map[string]any{"calories_kcal": 200, "protein_g": 10, "carbohydrates_g": 25, "fat_g": 5, "fiber_g": 2}}}, false)
 	// The service returns a food directly.
 	foodID := food["id"]
@@ -189,6 +216,10 @@ func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
 		{"diet_calculate_nutrients", map[string]any{"items": args["items"], "occurred_at": "2026-12-01T12:00:00Z"}},
 		{"diet_update_inventory", map[string]any{"idempotency_key": "bad", "action": "eat", "name": "Banana"}},
 		{"diet_list_inventory", map[string]any{"offset": -1}},
+		{"diet_list_kitchen_equipment", map[string]any{"offset": -1}},
+		{"diet_update_kitchen_equipment", map[string]any{"idempotency_key": "bad-equipment", "action": "borrow", "name": "Forno"}},
+		{"diet_update_kitchen_equipment", map[string]any{"idempotency_key": "bad-equipment-type", "action": "add", "name": "Forno", "description": 123}},
+		{"diet_update_kitchen_equipment", map[string]any{"idempotency_key": "bad-equipment-remove", "action": "remove", "name": "Forno", "description": nil}},
 	} {
 		call(test.name, test.args, true)
 	}
