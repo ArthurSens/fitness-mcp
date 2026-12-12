@@ -19,6 +19,7 @@ import (
 	"github.com/ArthurSens/fitness-mcp/internal/diet/store"
 	"github.com/ArthurSens/fitness-mcp/internal/garmin"
 	"github.com/ArthurSens/fitness-mcp/internal/mcpserver"
+	"github.com/ArthurSens/fitness-mcp/internal/telemetry"
 	gc "github.com/barnes-c/go-garminconnect/garminconnect"
 	"github.com/joho/godotenv"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -124,6 +125,17 @@ func run() error {
 		}
 		return nil
 	}
+	shutdown, telemetryErr := telemetry.Start(ctx, mcpserver.Version)
+	if telemetryErr != nil {
+		fmt.Fprintln(os.Stderr, telemetryErr)
+	}
+	defer func() {
+		flushCtx, cancel := context.WithTimeout(context.Background(), telemetry.ShutdownTimeout)
+		defer cancel()
+		if shutdown(flushCtx) != nil {
+			fmt.Fprintln(os.Stderr, "telemetry: shutdown did not complete")
+		}
+	}()
 	server, err := mcpserver.New(diet, g)
 	if err != nil {
 		return err
