@@ -93,7 +93,7 @@ func TestCustomFoodLifecycleAndMealHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	s.Store = db
 	s.Catalog, _ = catalog.New("")
 	found, err := s.SearchFoods(ctx, food.ID, 20)

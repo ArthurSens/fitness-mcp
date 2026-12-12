@@ -21,7 +21,7 @@ func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	c, err := catalog.New("")
 	if err != nil {
 		t.Fatal(err)
@@ -38,12 +38,12 @@ func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ss.Close()
+	defer func() { _ = ss.Close() }()
 	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).Connect(ctx, ct, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer cs.Close()
+	defer func() { _ = cs.Close() }()
 	list, err := cs.ListTools(ctx, nil)
 	if err != nil {
 		t.Fatal(err)

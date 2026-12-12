@@ -81,7 +81,7 @@ func New(extraPath string) (*Catalog, error) {
 		}
 		for _, f := range extra {
 			if !strings.HasPrefix(f.ID, "custom:") {
-				return nil, fmt.Errorf("IDs adicionais devem começar com custom:")
+				return nil, fmt.Errorf("IDs adicionais devem começar com o prefixo custom")
 			}
 		}
 		foods = append(foods, extra...)

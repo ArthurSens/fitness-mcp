@@ -53,23 +53,23 @@ func OpenBackend(ctx context.Context, tokenFile string) (Backend, error) {
 }
 
 func (b *liveBackend) Read(ctx context.Context, path string, query url.Values) (json.RawMessage, error) {
-	path = strings.ReplaceAll(path, "@user", url.PathEscape(b.Client.DisplayName()))
+	path = strings.ReplaceAll(path, "@user", url.PathEscape(b.DisplayName()))
 	for attempt := 0; attempt < 2; attempt++ {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, b.baseURL+path+"?"+query.Encode(), nil)
 		if err != nil {
 			return nil, err
 		}
-		req.Header.Set("Authorization", "Bearer "+b.Client.Token())
+		req.Header.Set("Authorization", "Bearer "+b.Token())
 		req.Header.Set("Accept", "application/json")
 		resp, err := b.http.Do(req)
 		if err != nil {
 			return nil, err
 		}
 		data, readErr := io.ReadAll(io.LimitReader(resp.Body, 16*1024*1024+1))
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		if resp.StatusCode == 401 && attempt == 0 {
 			// Ask Barnes to rotate the DI refresh token; never implement the OAuth flow here.
-			token, err := b.Client.TokenJSON()
+			token, err := b.TokenJSON()
 			if err != nil {
 				return nil, err
 			}
@@ -118,12 +118,12 @@ func Lock(ctx context.Context, dataDir string) (func(), error) {
 			return func() { _ = unix.Flock(int(f.Fd()), unix.LOCK_UN); _ = f.Close() }, nil
 		}
 		if !errors.Is(err, unix.EWOULDBLOCK) {
-			f.Close()
+			_ = f.Close()
 			return nil, err
 		}
 		select {
 		case <-ctx.Done():
-			f.Close()
+			_ = f.Close()
 			return nil, ctx.Err()
 		case <-time.After(25 * time.Millisecond):
 		}

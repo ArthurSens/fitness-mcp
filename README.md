@@ -236,9 +236,16 @@ Instale as dependências Python de validação em um ambiente virtual
 
 ```sh
 make check
+make lint
 make build
 python3 scripts/smoke.py
 ```
+
+`make lint` instala o golangci-lint na versão fixada em `.golangci-lint-version`
+em `bin/` e executa os linters padrão e a verificação de formatação gofmt.
+A primeira execução requer acesso à internet e `curl`. A configuração fica em
+`.golangci.yml`; o workflow `golangci-lint` usa a mesma versão em pushes e pull requests,
+conforme a [integração oficial](https://github.com/golangci/golangci-lint-action).
 
 Os testes usam SQLite temporário, SDK MCP real e HTTP simulado. Cobrem refeições,
 cadastros, migração do schema alimentar, concorrência, paginação, falhas parciais,

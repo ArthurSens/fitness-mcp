@@ -100,7 +100,7 @@ func (s *Store) Create(ctx context.Context, key, hash string, m domain.Meal) (do
 	if err != nil {
 		return m, false, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	var oldHash, id string
 	err = tx.QueryRowContext(ctx, `SELECT hash,meal_id FROM requests WHERE key=?`, key).Scan(&oldHash, &id)
 	if err == nil {
@@ -215,7 +215,7 @@ func (s *Store) List(ctx context.Context, start, end int64, limit, offset int) (
 	if err != nil {
 		return out, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var raw string
 		if err = rows.Scan(&raw); err != nil {
@@ -255,7 +255,7 @@ func (s *Store) Totals(ctx context.Context, start, end int64) (Totals, error) {
 	if err != nil {
 		return out, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var raw string
 		if err = rows.Scan(&raw); err != nil {

@@ -16,7 +16,7 @@ func (s *Store) Foods(ctx context.Context) ([]catalog.Food, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	foods := []catalog.Food{}
 	for rows.Next() {
 		var raw string
