@@ -1,6 +1,6 @@
 ---
 name: fitness-recommend-recipes
-description: Recomenda pelo menos três opções do que comer agora, com receitas baseadas nos alimentos e utensílios disponíveis no Meu Fitness, fotos quando disponíveis e gráficos obrigatórios do dia e de cada opção calculada. Use quando o usuário pedir uma recomendação de refeição, lanche ou receita; também sugere pratos quando o usuário pede explicitamente delivery. Adapta preparos e pode atualizar utensílios por declaração explícita. Não altera estoque de alimentos, registra consumo nem planeja vários dias.
+description: Recomenda pelo menos três opções do que comer agora, com receitas baseadas nos alimentos e utensílios disponíveis no Meu Fitness, fotos quando disponíveis e gráficos obrigatórios do dia e de cada opção calculada. Use quando o usuário pedir uma recomendação de refeição, lanche ou receita; também sugere pratos quando o usuário pede explicitamente delivery. Adapta preparos aos recursos disponíveis. Não altera inventários, registra consumo nem planeja vários dias.
 ---
 
 # Recomendar o que comer agora
@@ -98,35 +98,6 @@ acessórios ou funções a partir apenas do nome do aparelho.
   prontas para fazer. O mínimo de três propostas pode incluir essas pendências;
   não invente disponibilidade para completar três opções confirmadas. Reúna dúvidas
   de utensílios, características e ingredientes numa única mensagem.
-
-### Atualizar utensílios durante a conversa
-
-Use `diet_update_kitchen_equipment` somente diante de declarações explícitas de
-disponibilidade ou remoção. Uma resposta "sim" a "você tem liquidificador?" autoriza
-o cadastro permanente. "Emprestei minha panela" ou "meu liquidificador quebrou"
-permitem marcar o item indisponível com `action=remove`; só há disponível ou removido.
-"Estou usando um emprestado só hoje" vale apenas no contexto, sem cadastro permanente.
-Menções indiretas, planos, sugestões e hipóteses não autorizam alterações.
-
-Consulte a listagem antes de alterar para reconhecer possíveis sinônimos e reutilize
-o nome cadastrado ao atualizar/remover. Caixa, acentos e espaços são normalizados pelo
-servidor; nomes diferentes não são unidos automaticamente. Preserve distinções como
-"panela pequena" e "panela grande" e pergunte qual item se uma alteração for ambígua.
-
-O nome basta para cadastrar com `action=add`. `description` é opcional e substitui
-o texto completo: ao complementar com um dado explícito, preserve os demais detalhes
-conhecidos e não invente características. Omitir preserva a descrição enquanto o item
-estiver disponível; null ou texto vazio apaga. `action=remove` não recebe descrição.
-Ao readicionar um item removido, não recupere automaticamente detalhes antigos;
-sem uma nova descrição, as características ficam desconhecidas.
-
-Faça uma operação por item, com uma `idempotency_key` própria, reutilizada com o mesmo
-conteúdo em retries. Um replay retorna o resultado original e não reaplica a mudança;
-consulte a listagem para o estado atual. Em pedidos com vários itens, execute os
-resolvidos e pergunte apenas pelas ambiguidades restantes. Confirme somente alterações
-efetivamente concluídas e preserve erros ou pendências sem repetir sucessos como novas
-operações. Uma falha de cadastro não invalida uma disponibilidade explicitamente
-confirmada para a recomendação atual, mas informe que ela não foi persistida.
 
 ## Calcular os nutrientes
 
@@ -281,5 +252,4 @@ por falta de composição não recebe gráfico com números inventados.
 Termine perguntando se a pessoa quer mais opções ou detalhes do preparo de alguma
 receita. Sugerir ou escolher uma opção não registra consumo. Esta skill não chama
 `diet_record_meal`, `diet_update_meal`, `diet_delete_meal` nem `diet_update_inventory`.
-Gerenciamento do estoque de alimentos e consumo informado pertencem a fluxos separados.
-Utensílios podem ser atualizados pelas declarações explícitas descritas acima.
+Gerenciamento de inventários e consumo informado pertencem a fluxos separados.

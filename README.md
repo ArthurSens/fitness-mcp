@@ -240,9 +240,10 @@ apenas no contexto. Há somente disponível ou removido, sem quantidades ou manu
 A skill de sugestões consulta utensílios, adapta técnicas, etapas e porções quando
 viável e pergunta pelos itens necessários ainda não confirmados, inclusive básicos.
 Pode apresentar opções viáveis junto de propostas pendentes. Detalhes técnicos são
-perguntados apenas quando determinam a viabilidade. Respostas afirmativas explícitas
-de disponibilidade permitem cadastro; não se inventam especificações. Delivery não
-exige esse inventário. A skill de registro de refeições não foi alterada.
+perguntados apenas quando determinam a viabilidade. Respostas sobre disponibilidade
+são usadas no contexto da recomendação, sem alterar o inventário pela skill.
+O gerenciamento permanece na conversa, fora dela; não se inventam especificações.
+Delivery não exige esse inventário. A skill de registro de refeições não foi alterada.
 Bancos existentes são migrados automaticamente, com inventário de utensílios vazio.
 
 ## Migração dos projetos anteriores
