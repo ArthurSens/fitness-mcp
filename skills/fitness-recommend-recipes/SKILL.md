@@ -1,6 +1,6 @@
 ---
 name: fitness-recommend-recipes
-description: Recomenda pelo menos três opções do que comer agora, com receitas baseadas nos alimentos e utensílios disponíveis no Meu Fitness, fotos quando disponíveis e gráficos obrigatórios do dia e de cada opção calculada. Use quando o usuário pedir uma recomendação de refeição, lanche ou receita; também sugere pratos quando o usuário pede explicitamente delivery. Adapta preparos aos recursos disponíveis. Não altera inventários, registra consumo nem planeja vários dias.
+description: Recomenda pelo menos três opções do que comer agora, com receitas baseadas nos alimentos e utensílios disponíveis no Meu Fitness, fotos quando disponíveis e gráficos obrigatórios do dia e de cada opção calculada. Use quando o usuário pedir uma recomendação de refeição, lanche ou receita; também sugere pratos quando o usuário pede explicitamente delivery. Adapta preparos aos recursos disponíveis. Não gerencia inventário, registra consumo nem planeja vários dias.
 ---
 
 # Recomendar o que comer agora
