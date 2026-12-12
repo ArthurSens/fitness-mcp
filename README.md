@@ -3,7 +3,7 @@
 Servidor MCP pessoal **inteiramente em Go**, com uma conexão e dois módulos:
 
 - **Garmin:** leitura de saúde/atividades e escrita de treinos, agenda e medidas no Garmin Connect.
-- **diet:** catálogo de alimentos, inventário de disponibilidade e diário de refeições em SQLite local, com cálculo de calorias, proteínas, carboidratos, gorduras e fibras, inclusive sem registrar consumo. Sem integração Dietbox.
+- **diet:** catálogo de alimentos, inventário de disponibilidade e diário de refeições em SQLite local, com cálculo de calorias, proteínas, carboidratos, gorduras e fibras, inclusive sem registrar consumo.
 
 Um processo, um binário e uma imagem Docker. Ferramentas têm prefixos `garmin_` e `diet_`.
 Não há gateway ou processo Python em execução. O pacote Meu Fitness inclui skills para
@@ -245,23 +245,6 @@ são usadas no contexto da recomendação, sem alterar o inventário pela skill.
 O gerenciamento permanece na conversa, fora dela; não se inventam especificações.
 Delivery não exige esse inventário. A skill de registro de refeições não foi alterada.
 Bancos existentes são migrados automaticamente, com inventário de utensílios vazio.
-
-## Migração dos projetos anteriores
-
-O código dos repositórios originais é preservado. Ao transferir uma sessão Garmin,
-o serviço de origem deve permanecer parado. Para usar um diário
-existente, configure `DIET_DB_PATH` para o SQLite anterior ou faça uma cópia consistente
-com a API de backup do SQLite. Não copie apenas o `.sqlite` enquanto houver WAL ativo.
-O schema, IDs, versões e chaves do `diet-box-mcp` são preservados. Use um único serviço
-durante a transição para evitar duas conexões MCP registrando a mesma solicitação.
-
-Tokens Python têm formato diferente dos da Barnes. Faça um novo login local ou
-uma importação explícita por `garmin import-session --stdin`, conforme acima.
-O journal Python também não é importado: antes da troca, conclua ou
-revise operações pendentes e não reenvie escritas antigas como novas operações.
-Nenhuma sessão ou base pessoal foi copiada durante a implementação inicial.
-Uma sessão Garmin pode ser transferida posteriormente com autorização explícita,
-usando o importador local e mantendo o processo de origem parado.
 
 ## Desenvolvimento e verificação
 
