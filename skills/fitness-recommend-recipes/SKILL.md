@@ -1,6 +1,6 @@
 ---
 name: fitness-recommend-recipes
-description: Recomenda pelo menos três opções do que comer agora, com receitas baseadas no inventário do Meu Fitness, fotos quando disponíveis e gráficos obrigatórios do dia e de cada opção calculada. Use quando o usuário pedir uma recomendação de refeição, lanche ou receita; também sugere pratos quando o usuário pede explicitamente delivery. Não gerencia inventário, registra consumo nem planeja vários dias.
+description: Recomenda pelo menos três opções do que comer agora, com receitas baseadas nos alimentos e utensílios disponíveis no Meu Fitness, fotos quando disponíveis e gráficos obrigatórios do dia e de cada opção calculada. Use quando o usuário pedir uma recomendação de refeição, lanche ou receita; também sugere pratos quando o usuário pede explicitamente delivery. Adapta preparos aos recursos disponíveis. Não gerencia inventário, registra consumo nem planeja vários dias.
 ---
 
 # Recomendar o que comer agora
@@ -19,6 +19,15 @@ perfil ou entrevista inicial; comece com os dados disponíveis.
   Uma falha de consulta não significa estoque vazio. Sem acesso ao inventário,
   use apenas disponibilidade explicitamente informada na conversa e indique a lacuna;
   se não houver nenhuma, peça os alimentos disponíveis.
+- Para cozinhar/comer em casa, consulte também `diet_list_kitchen_equipment` e siga
+  `next_offset` até null. São utensílios e eletrodomésticos de uma única cozinha,
+  separados dos alimentos, com nome e descrição opcional. Faça essa leitura em
+  paralelo às demais consultas independentes quando possível. Descrição ausente
+  significa características desconhecidas; `updated_at` é a última declaração,
+  não uma verificação atual. Falha de consulta não significa inventário vazio:
+  use disponibilidade explicitamente informada na conversa e indique a lacuna.
+  Não presuma utensílios básicos, como faca, panela, fogão ou copo. Ausência do
+  cadastro significa disponibilidade desconhecida, não que a pessoa não tenha o item.
 - Consulte `diet_get_consumption_totals` e `garmin_get_daily_activity` para o dia
   local atual. Faça leituras independentes em paralelo quando possível. Totais são
   apenas o consumo registrado; ausência de registros não comprova jejum.
@@ -66,6 +75,29 @@ Não trate saldo parcial ou projeção como quantidade obrigatória a comer.
   calendário com o dia local atual. Não deduza validade a partir de `updated_at`.
 - Restrições explicitamente conhecidas na conversa continuam valendo; não invente
   preferências nem acrescente um fluxo de configuração de perfil.
+
+## Viabilizar o preparo com os utensílios disponíveis
+
+Para cada opção feita em casa, confira os utensílios e eletrodomésticos necessários
+em todas as etapas, inclusive medição e armazenamento quando fizerem parte do preparo.
+Use os itens cadastrados ou explicitamente disponíveis no contexto atual. Considere
+a descrição como contexto declarado, sem inventar capacidade, potência, material,
+acessórios ou funções a partir apenas do nome do aparelho.
+
+- Adapte técnica, etapas e porções quando houver base: por exemplo, trocar forno
+  por air fryer numa receita compatível ou preparar em levas. Explique brevemente
+  a adaptação e recalcule nutrientes se mudar porções ou ingredientes. Ter um aparelho
+  não obriga seu uso nem lhe dá preferência automática.
+- Pergunte por capacidade, potência ou outro detalhe somente quando determinar
+  a viabilidade. Nos demais casos, oriente ajustes, como não sobrecarregar o cesto,
+  preparar em levas e acompanhar o ponto, sem inventar especificações ou equivalências
+  exatas de tempo e temperatura entre aparelhos.
+- Se faltar confirmação de um utensílio necessário e não houver adaptação viável,
+  pergunte se a pessoa o tem. Apresente imediatamente as opções já viáveis e
+  identifique as demais como **pendentes de confirmação do utensílio**, nunca como
+  prontas para fazer. O mínimo de três propostas pode incluir essas pendências;
+  não invente disponibilidade para completar três opções confirmadas. Reúna dúvidas
+  de utensílios, características e ingredientes numa única mensagem.
 
 ## Calcular os nutrientes
 
@@ -220,4 +252,4 @@ por falta de composição não recebe gráfico com números inventados.
 Termine perguntando se a pessoa quer mais opções ou detalhes do preparo de alguma
 receita. Sugerir ou escolher uma opção não registra consumo. Esta skill não chama
 `diet_record_meal`, `diet_update_meal`, `diet_delete_meal` nem `diet_update_inventory`.
-Gerenciamento de estoque e consumo informado pertencem a fluxos separados.
+Gerenciamento de inventários e consumo informado pertencem a fluxos separados.

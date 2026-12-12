@@ -40,7 +40,7 @@ func TestVersionOneMigrationPreservesMealsAndRetries(t *testing.T) {
 		t.Fatalf("foods: %+v %v", foods, err)
 	}
 	var version int
-	if err := s.db.QueryRow(`SELECT version FROM schema_version`).Scan(&version); err != nil || version != 4 {
+	if err := s.db.QueryRow(`SELECT version FROM schema_version`).Scan(&version); err != nil || version != 5 {
 		t.Fatalf("schema %d %v", version, err)
 	}
 }

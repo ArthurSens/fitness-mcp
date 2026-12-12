@@ -52,10 +52,19 @@ def main():
             p.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
             p.stdin.flush()
             tools = call("tools/list", {})["tools"]
-            assert len(tools) == 28, len(tools)
+            assert len(tools) == 30, len(tools)
             status = tool("connection_status", {})
             assert status["diet"]["database_ready"]
             assert not status["garmin"]["session_present"]
+            equipment_args = {"idempotency_key": "equipment-add", "action": "add",
+                              "name": "Air fryer", "description": "5 litros"}
+            tool("diet_update_kitchen_equipment", equipment_args)
+            assert tool("diet_list_kitchen_equipment", {})["items"][0]["description"] == "5 litros"
+            tool("diet_update_kitchen_equipment", {"idempotency_key": "equipment-remove", "action": "remove", "name": "Air fryer"})
+            assert tool("diet_update_kitchen_equipment", equipment_args)["replayed"]
+            assert tool("diet_list_kitchen_equipment", {})["items"] == []
+            readded = tool("diet_update_kitchen_equipment", {"idempotency_key": "equipment-readd", "action": "add", "name": "Air fryer"})
+            assert readded["item"]["description"] is None
             assert tool("garmin_search_exercises", {"query": "squat", "limit": 2})["data"]
             foods = tool("diet_search_foods", {"query": "banana prata"})
             food_id = next(f["id"] for f in foods["foods"] if f["complete"])
@@ -71,7 +80,7 @@ def main():
             tool("diet_update_inventory", {"idempotency_key": "stock-remove", "action": "remove", "name": "Banana prata"})
             tool("diet_update_inventory", {"idempotency_key": "stock-add", "action": "add", "name": "Banana prata"})
             assert tool("diet_list_inventory", {})["items"] == []
-            print("OK: stdio MCP, 28 tools, inventory, read-only calculation, diet write/read and exercise catalog; no Garmin account used")
+            print("OK: stdio MCP, 30 tools, food/equipment inventories, read-only calculation, diet write/read and exercise catalog; no Garmin account used")
         finally:
             p.stdin.close()
             try:
