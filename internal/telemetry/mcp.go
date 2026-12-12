@@ -43,7 +43,7 @@ func Middleware(tp trace.TracerProvider, mp metric.MeterProvider) mcp.Middleware
 			// The SDK can expose typed nil parameters for parameterless calls
 			// such as ping. Calling the promoted GetMeta method would panic.
 			params := req.GetParams()
-			if params != nil && !(reflect.ValueOf(params).Kind() == reflect.Pointer && reflect.ValueOf(params).IsNil()) {
+			if params != nil && (reflect.ValueOf(params).Kind() != reflect.Pointer || !reflect.ValueOf(params).IsNil()) {
 				meta := params.GetMeta()
 				for _, key := range []string{"traceparent", "tracestate"} {
 					if value, ok := meta[key].(string); ok {
