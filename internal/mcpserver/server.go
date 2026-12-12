@@ -5,7 +5,9 @@ import (
 	"github.com/ArthurSens/fitness-mcp/internal/diet"
 	"github.com/ArthurSens/fitness-mcp/internal/diet/service"
 	"github.com/ArthurSens/fitness-mcp/internal/garmin"
+	"github.com/ArthurSens/fitness-mcp/internal/telemetry"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"go.opentelemetry.io/otel"
 	"os"
 )
 
@@ -25,5 +27,6 @@ func New(d *service.Service, g *garmin.Service) (*mcp.Server, error) {
 		_, err = os.Stat(g.TokenFile)
 		return nil, map[string]any{"version": Version, "timezone": d.Location.String(), "diet": map[string]any{"storage": "local", "database_ready": d.Store.Ping(ctx) == nil, "food_count": catalog.Count()}, "garmin": map[string]any{"session_present": err == nil, "authentication_checked": false}}, nil
 	})
+	server.AddReceivingMiddleware(telemetry.Middleware(otel.GetTracerProvider(), otel.GetMeterProvider()))
 	return server, nil
 }

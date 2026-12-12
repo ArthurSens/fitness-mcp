@@ -48,6 +48,58 @@ Use caminhos absolutos. `.env` é carregado apenas quando informado:
 
 Variáveis já exportadas têm prioridade. O exemplo `.env.example` não deve substituir uma configuração existente.
 
+## Telemetria OpenTelemetry
+
+Tracing e métricas MCP são opcionais e desabilitados por padrão. Para exportar
+via OTLP **HTTP/protobuf** a um Collector local:
+
+```sh
+FITNESS_OTEL_ENABLED=true \
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \
+./bin/fitness-mcp serve
+```
+
+Também é possível passar essas variáveis no ambiente do processo pelo cliente MCP.
+O endpoint geral recebe os sufixos `/v1/traces` e `/v1/metrics`. Os endpoints
+específicos de cada sinal devem incluir o caminho completo.
+
+| Variável | Uso |
+| --- | --- |
+| `FITNESS_OTEL_ENABLED` | Habilita exportação quando `true`; padrão `false` |
+| `OTEL_SDK_DISABLED` | `true` desabilita exportação mesmo se habilitada acima |
+| `OTEL_SERVICE_NAME` | Nome do serviço; padrão `fitness-mcp` |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | URL base; padrão do SDK `http://localhost:4318` |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | URLs completas; têm prioridade sobre o endpoint geral |
+| `OTEL_EXPORTER_OTLP_HEADERS` | Headers de autenticação no formato `chave=valor,chave2=valor2`, com valores percent-encoded quando necessário |
+| `OTEL_EXPORTER_OTLP_TRACES_HEADERS`, `OTEL_EXPORTER_OTLP_METRICS_HEADERS` | Headers específicos por sinal, substituindo os gerais |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | Somente `http/protobuf`; também validado nas variantes `TRACES_PROTOCOL` e `METRICS_PROTOCOL` |
+| `OTEL_EXPORTER_OTLP_TIMEOUT` | Timeout de exportação em milissegundos; variantes `TRACES_TIMEOUT` e `METRICS_TIMEOUT` têm prioridade |
+| `OTEL_METRIC_EXPORT_INTERVAL` | Intervalo das métricas em milissegundos; padrão do SDK `60000` |
+| `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | Amostragem de traces segundo o SDK Go; padrão `parentbased_always_on` |
+
+O servidor registra spans `SERVER` por operação e o histograma
+`mcp.server.operation.duration` em segundos. Chamadas de ferramentas recebem
+`mcp.method.name=tools/call`, `gen_ai.operation.name=execute_tool` e
+`gen_ai.tool.name`. Erros de protocolo, timeouts, cancelamentos e resultados
+`isError=true` são identificados sem exportar mensagens de erro. Resultados
+parciais continuam inalterados; o middleware não interpreta o conteúdo retornado.
+
+Não há captura de argumentos, resultados, refeições, tokens, URIs de recursos ou
+mensagens de exceção, nem opção para habilitar captura de conteúdo. São usados
+apenas metadados do protocolo. Nomes de ferramentas inexistentes e métodos
+desconhecidos não viram labels arbitrários. `traceparent` e `tracestate` são
+extraídos de `params._meta`; outros metadados e baggage não são exportados.
+Sem contexto enviado pelo cliente, o servidor inicia um trace próprio.
+
+A exportação ocorre em background, sem escrever em stdout. Falhas de exportação
+produzem mensagens genéricas em stderr e não falham operações MCP. Configuração
+inválida detectada na inicialização gera aviso e mantém o servidor funcionando
+sem telemetria. No encerramento, o flush tem limite total de cinco segundos.
+Login, importação de sessão e `doctor` não inicializam exportação.
+
+As [convenções MCP/GenAI usadas](https://github.com/open-telemetry/semantic-conventions-genai/blob/203e363943bd35b0f1d32cc9ba8bc17bb64b181d/docs/gen-ai/mcp.md)
+estão em desenvolvimento; a revisão está fixada em `internal/telemetry/mcp.go`.
+
 ## Autenticar Garmin
 
 ```sh
