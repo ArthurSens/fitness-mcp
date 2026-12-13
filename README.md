@@ -90,20 +90,18 @@ JSON adicional opcional) na mesma transação do schema e dos metadados da carga
 nunca cria banco, repõe alimentos ausentes ou importa novamente a TACO.
 `New` escolhe entre essas duas operações para a conveniência do CLI.
 
-Não há campo ou configuração de catálogo legado/privado. Buscas e cálculos leem
-somente os alimentos daquele banco; atualizações do executável não trocam a sua
+Buscas e cálculos leem somente os alimentos daquele banco; atualizações do executável não trocam a sua
 edição da tabela. Itens `taco:` e `custom:` podem ser corrigidos com versão atual.
 `provenance` distingue valores informados pelo usuário da referência inicial,
-cuja cópia completa é preservada no SQLite. Refeições antigas mantêm seus
+cuja cópia completa é preservada no SQLite. Refeições salvas mantêm seus
 nutrientes e versões, até uma substituição explícita dos seus itens.
 
-**Bancos anteriores não são convertidos por esta versão.** Eles são recusados
-sem alteração. Não há comando nem API de migração; uma eventual conversão manual
-fica fora do servidor. Veja [armazenamento e recuperação](docs/diet-storage.md).
+Veja [armazenamento e recuperação do diário](docs/diet-storage.md).
 
 Use a mesma versão compatível do SDK MCP do `go.mod`. A biblioteca permanece no
 módulo existente, com o requisito de Go 1.26.5+. Consumidores podem fixar uma tag
-ou pseudoversão desse módulo; esta implementação não cria tags automaticamente. O pacote `diet` não importa Garmin nem a telemetria do CLI, embora
+ou pseudoversão desse módulo; esta implementação não cria tags automaticamente.
+O pacote `diet` não importa Garmin nem a telemetria do CLI, embora
 essas dependências continuem declaradas no módulo compartilhado.
 
 ## Telemetria OpenTelemetry
@@ -313,7 +311,6 @@ anterior; omitir preserva enquanto o item continua disponível; `null` apaga.
 Ao readicionar um item removido sem informar data, a validade fica desconhecida.
 `diet_list_inventory` e o resultado da atualização retornam `expires_on` como data
 ou `null`. Datas passadas são aceitas e itens vencidos continuam disponíveis.
-Bancos antigos com versões anteriores desse campo são recusados sem conversão.
 A skill de receitas considera a validade para reduzir desperdício como critério
 complementar à alimentação balanceada, ingestão e gasto do dia. Pode usar alimentos
 vencidos, informando quais são e há quantos dias venceram.
@@ -354,7 +351,7 @@ perguntados apenas quando determinam a viabilidade. Respostas sobre disponibilid
 são usadas no contexto da recomendação, sem alterar o inventário pela skill.
 O gerenciamento permanece na conversa, fora dela; não se inventam especificações.
 Delivery não exige esse inventário. A skill de registro de refeições não foi alterada.
-Diários novos começam com inventário de utensílios vazio. Bancos antigos não são convertidos.
+Diários novos começam com inventário de utensílios vazio.
 
 ## Desenvolvimento e verificação
 
@@ -375,7 +372,7 @@ A primeira execução requer acesso à internet e `curl`. A configuração fica 
 conforme a [integração oficial](https://github.com/golangci/golangci-lint-action).
 
 Os testes usam SQLite temporário, SDK MCP real e HTTP simulado. Cobrem refeições,
-cadastros, rejeição de schemas antigos sem alteração, concorrência, paginação, falhas parciais,
+cadastros, criação e abertura do banco, concorrência, paginação, falhas parciais,
 isolamento entre módulos, replay após reinício, escritas incertas e bytes/CRC do FIT.
 O smoke test inicia o binário por stdio com diretório temporário, descobre as 30
 ferramentas, verifica inventários de alimentos e utensílios, calcula uma sugestão sem consumo e registra uma

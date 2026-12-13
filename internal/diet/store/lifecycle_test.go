@@ -11,29 +11,6 @@ import (
 	"github.com/ArthurSens/fitness-mcp/internal/diet/catalog"
 )
 
-func assertOldDatabaseUnchanged(t *testing.T, path string) {
-	t.Helper()
-	before, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if s, err := Open(path); err == nil {
-		_ = s.Close()
-		t.Fatal("old schema accepted")
-	}
-	if s, err := OpenPrivate(context.Background(), path); err == nil {
-		_ = s.Close()
-		t.Fatal("old schema accepted by strict Open")
-	}
-	after, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(before, after) {
-		t.Fatal("rejected old database was modified")
-	}
-}
-
 func TestSeedSnapshotAndNoReseed(t *testing.T) {
 	ctx := context.Background()
 	seed, err := catalog.InitialSeed("")

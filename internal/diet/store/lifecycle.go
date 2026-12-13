@@ -13,7 +13,7 @@ import (
 	"github.com/ArthurSens/fitness-mcp/internal/diet/catalog"
 )
 
-const schemaVersion = 6
+const schemaVersion = 1
 
 func connect(ctx context.Context, path string, create bool) (*sql.DB, error) {
 	if path == "" || path == ":memory:" {
@@ -110,9 +110,6 @@ func validatePrivate(ctx context.Context, db *sql.DB) error {
 	if err := db.QueryRowContext(ctx, `SELECT count(*),min(version) FROM schema_version`).Scan(&rows, &version); err != nil || rows != 1 {
 		return fmt.Errorf("schema alimentar ausente ou incompleto")
 	}
-	if version >= 1 && version < schemaVersion {
-		return fmt.Errorf("banco alimentar antigo não suportado; conversão manual externa necessária")
-	}
 	if version != schemaVersion {
 		return fmt.Errorf("versão de banco incompatível")
 	}
@@ -166,7 +163,7 @@ func (s *Store) initialize(ctx context.Context, seed catalog.Seed) error {
 	defer func() { _ = tx.Rollback() }()
 	_, err = tx.ExecContext(ctx, `
 CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
-INSERT INTO schema_version SELECT 6 WHERE NOT EXISTS (SELECT 1 FROM schema_version);
+INSERT INTO schema_version SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM schema_version);
 CREATE TABLE IF NOT EXISTS meals(id TEXT PRIMARY KEY,version INTEGER NOT NULL,occurred_at INTEGER NOT NULL,body TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS meals_time ON meals(occurred_at,id);
 CREATE TABLE IF NOT EXISTS requests(key TEXT PRIMARY KEY,hash TEXT NOT NULL,meal_id TEXT NOT NULL);

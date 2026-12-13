@@ -20,8 +20,7 @@ var ErrDeleted = errors.New("registro dessa idempotency_key foi excluído; use o
 
 type Store struct{ db *sql.DB }
 
-// Open is the internal open-or-create convenience. Older schemas are refused
-// without modification; ordinary startup never imports or converts them.
+// Open is the internal open-or-create convenience for a private diary.
 func Open(path string) (*Store, error) {
 	ctx := context.Background()
 	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {

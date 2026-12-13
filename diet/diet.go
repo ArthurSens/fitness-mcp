@@ -21,7 +21,7 @@ import (
 // Config supplies all configuration; no environment variables are read.
 type Config struct {
 	// DBPath is a persistent SQLite file. New creates it and its parent directory
-	// if missing. Existing v1-v5 databases are not supported or converted.
+	// if missing. Open requires a complete, compatible database.
 	DBPath string
 	// Timezone is a required name accepted by time.LoadLocation, for example
 	// America/Sao_Paulo. Local retains the CLI's system-time-zone behavior.
@@ -38,7 +38,7 @@ type Diary struct {
 }
 
 // New is the local CLI convenience: Create if the destination is absent, Open
-// otherwise. It never migrates old databases or seeds an existing file.
+// otherwise. An existing file is never reseeded.
 func New(ctx context.Context, cfg Config) (*Diary, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -72,7 +72,7 @@ func Create(ctx context.Context, cfg Config) (*Diary, error) {
 }
 
 // Open opens only an existing, completely provisioned private diary. It never
-// creates a missing file, seeds foods, or converts a legacy local database.
+// creates a missing file or seeds foods.
 func Open(ctx context.Context, cfg Config) (*Diary, error) {
 	loc, err := privateConfig(ctx, cfg)
 	if err != nil {
