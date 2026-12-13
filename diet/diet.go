@@ -21,13 +21,13 @@ import (
 // Config supplies all configuration; no environment variables are read.
 type Config struct {
 	// DBPath is a persistent SQLite file. New creates it and its parent directory
-	// if missing. Existing v1-v5 databases require an explicit Migrate first.
+	// if missing. Existing v1-v5 databases are not supported or converted.
 	DBPath string
 	// Timezone is a required name accepted by time.LoadLocation, for example
 	// America/Sao_Paulo. Local retains the CLI's system-time-zone behavior.
 	Timezone string
-	// FoodsFile optionally imports an additional JSON catalog during Create or
-	// Migrate. Open ignores it: existing diaries read only their SQLite records.
+	// FoodsFile optionally imports an additional JSON catalog during
+	// creation. Open ignores it: existing diaries read only their SQLite records.
 	FoodsFile string
 }
 
@@ -126,28 +126,4 @@ func (d *Diary) FoodCount(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	return c.Count(), nil
-}
-
-// Migrate explicitly converts an existing local v1-v5 diary to a database-only
-// catalog. Stop all users of the database and make a consistent backup first.
-// FoodsFile, if provided, imports the old additional catalog in the same transaction.
-// Repeating a completed migration only validates the database; it never reseeds.
-func Migrate(ctx context.Context, cfg Config) error {
-	if _, err := privateConfig(ctx, cfg); err != nil {
-		return err
-	}
-	// A completed migration only needs validation, even if its original JSON
-	// import file no longer exists or the bundled reference has changed.
-	if existing, err := store.OpenPrivate(ctx, cfg.DBPath); err == nil {
-		return existing.Close()
-	}
-	seed, err := catalog.InitialSeed(cfg.FoodsFile)
-	if err != nil {
-		return err
-	}
-	db, err := store.Migrate(ctx, cfg.DBPath, seed)
-	if err != nil {
-		return err
-	}
-	return db.Close()
 }

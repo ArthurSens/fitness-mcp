@@ -76,27 +76,18 @@ func run() error {
 	if len(args) > 0 {
 		command = args[0]
 	}
-	migrateDiet := len(args) == 2 && args[0] == "diet" && args[1] == "migrate"
 	checkGarmin := len(args) == 2 && args[0] == "doctor" && args[1] == "--garmin"
-	if (len(args) > 1 && !checkGarmin && !migrateDiet) || (command != "serve" && command != "doctor" && !migrateDiet) {
-		return fmt.Errorf("uso: fitness-mcp [-env-file arquivo] [serve|doctor [--garmin]|diet migrate|garmin login|garmin import-session --stdin]")
+	if (len(args) > 1 && !checkGarmin) || (command != "serve" && command != "doctor") {
+		return fmt.Errorf("uso: fitness-mcp [-env-file arquivo] [serve|doctor [--garmin]|garmin login|garmin import-session --stdin]")
 	}
 	loc, err := time.LoadLocation(env("FITNESS_TIMEZONE", "America/Sao_Paulo"))
 	if err != nil {
 		return fmt.Errorf("FITNESS_TIMEZONE inválido")
 	}
-	cfg := diet.Config{
+	diary, err := diet.New(ctx, diet.Config{
 		DBPath:   env("DIET_DB_PATH", filepath.Join(root, "diet.sqlite")),
 		Timezone: loc.String(), FoodsFile: os.Getenv("DIET_FOODS_FILE"),
-	}
-	if migrateDiet {
-		if err := diet.Migrate(ctx, cfg); err != nil {
-			return err
-		}
-		fmt.Fprintln(os.Stderr, "Migração alimentar concluída; catálogo armazenado no SQLite.")
-		return nil
-	}
-	diary, err := diet.New(ctx, cfg)
+	})
 	if err != nil {
 		return err
 	}

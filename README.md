@@ -37,7 +37,7 @@ Por padrão, os dados ficam em `os.UserConfigDir()/fitness-mcp/`
 | `FITNESS_DATA_DIR` | Diretório de dados; contém `diet.sqlite` e `garmin/` |
 | `FITNESS_TIMEZONE` | Fuso IANA; padrão `America/Sao_Paulo` |
 | `DIET_DB_PATH` | Sobrescreve o caminho do diário SQLite |
-| `DIET_FOODS_FILE` | JSON adicional importado apenas na criação ou migração manual |
+| `DIET_FOODS_FILE` | JSON adicional importado apenas na criação |
 | `GARMIN_TOKEN_FILE` | Sobrescreve `garmin/tokens.json` |
 
 Use caminhos absolutos. `.env` é carregado apenas quando informado:
@@ -97,9 +97,9 @@ edição da tabela. Itens `taco:` e `custom:` podem ser corrigidos com versão a
 cuja cópia completa é preservada no SQLite. Refeições antigas mantêm seus
 nutrientes e versões, até uma substituição explícita dos seus itens.
 
-**Bancos anteriores exigem migração manual.** A inicialização comum não os altera.
-Veja [migração e recuperação do diário](docs/diet-storage.md) antes de usar
-`fitness-mcp diet migrate` ou a API explícita `diet.Migrate(ctx, cfg)`.
+**Bancos anteriores não são convertidos por esta versão.** Eles são recusados
+sem alteração. Não há comando nem API de migração; uma eventual conversão manual
+fica fora do servidor. Veja [armazenamento e recuperação](docs/diet-storage.md).
 
 Use a mesma versão compatível do SDK MCP do `go.mod`. A biblioteca permanece no
 módulo existente, com o requisito de Go 1.26.5+. Consumidores podem fixar uma tag
@@ -313,7 +313,7 @@ anterior; omitir preserva enquanto o item continua disponível; `null` apaga.
 Ao readicionar um item removido sem informar data, a validade fica desconhecida.
 `diet_list_inventory` e o resultado da atualização retornam `expires_on` como data
 ou `null`. Datas passadas são aceitas e itens vencidos continuam disponíveis.
-A migração manual de bancos anteriores mantém a validade desconhecida quando ausente.
+Bancos antigos com versões anteriores desse campo são recusados sem conversão.
 A skill de receitas considera a validade para reduzir desperdício como critério
 complementar à alimentação balanceada, ingestão e gasto do dia. Pode usar alimentos
 vencidos, informando quais são e há quantos dias venceram.
@@ -354,7 +354,7 @@ perguntados apenas quando determinam a viabilidade. Respostas sobre disponibilid
 são usadas no contexto da recomendação, sem alterar o inventário pela skill.
 O gerenciamento permanece na conversa, fora dela; não se inventam especificações.
 Delivery não exige esse inventário. A skill de registro de refeições não foi alterada.
-A migração manual cria inventário de utensílios vazio quando o banco anterior não o tinha.
+Diários novos começam com inventário de utensílios vazio. Bancos antigos não são convertidos.
 
 ## Desenvolvimento e verificação
 
@@ -375,7 +375,7 @@ A primeira execução requer acesso à internet e `curl`. A configuração fica 
 conforme a [integração oficial](https://github.com/golangci/golangci-lint-action).
 
 Os testes usam SQLite temporário, SDK MCP real e HTTP simulado. Cobrem refeições,
-cadastros, migração do schema alimentar, concorrência, paginação, falhas parciais,
+cadastros, rejeição de schemas antigos sem alteração, concorrência, paginação, falhas parciais,
 isolamento entre módulos, replay após reinício, escritas incertas e bytes/CRC do FIT.
 O smoke test inicia o binário por stdio com diretório temporário, descobre as 30
 ferramentas, verifica inventários de alimentos e utensílios, calcula uma sugestão sem consumo e registra uma

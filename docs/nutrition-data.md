@@ -21,7 +21,7 @@ go test ./internal/diet/catalog
 ```
 
 O Excel não é incluído no Git. O JSON gerado é incorporado ao executável para a carga inicial offline. Depois
-da criação ou migração explícita, os cálculos consultam somente o SQLite.
+da criação, os cálculos consultam somente o SQLite.
 
 Os números usam a precisão publicada: kcal inteiras e gramas com uma casa decimal. Quatro resíduos negativos de carboidrato por diferença, menores que 0,05 g em magnitude, arredondam para zero nessa precisão: códigos 288, 322, 337 e 400.
 
@@ -72,7 +72,7 @@ não houve consumo. Calorias completas não tornam os macros completos.
 
 `diet_create_food` e `diet_update_food` persistem alimentos personalizados no
 SQLite do diário. A TACO e o arquivo adicional também são copiados para esse
-banco na criação ou migração manual. Cada cadastro personalizado tem ID
+banco na criação. Cada cadastro personalizado tem ID
 `custom:<uuid>`, versão, origem, datas e base nutricional. A busca e o cálculo
 consultam somente os registros daquele diário a cada chamada. `complete=false` informa nutrientes ausentes,
 mas não bloqueia refeições que tenham calorias. Esses valores não herdam a

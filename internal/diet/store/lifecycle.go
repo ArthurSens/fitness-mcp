@@ -111,7 +111,7 @@ func validatePrivate(ctx context.Context, db *sql.DB) error {
 		return fmt.Errorf("schema alimentar ausente ou incompleto")
 	}
 	if version >= 1 && version < schemaVersion {
-		return fmt.Errorf("banco alimentar antigo: faça backup com o MCP parado e execute fitness-mcp diet migrate (ou diet.Migrate)")
+		return fmt.Errorf("banco alimentar antigo não suportado; conversão manual externa necessária")
 	}
 	if version != schemaVersion {
 		return fmt.Errorf("versão de banco incompatível")
@@ -153,16 +153,8 @@ func (s *Store) initialize(ctx context.Context, seed catalog.Seed) error {
 	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type='table' AND name='schema_version'`).Scan(&exists); err != nil {
 		return err
 	}
-	version := 1
 	if exists != 0 {
-		var rows int
-		if err := s.db.QueryRowContext(ctx, `SELECT count(*),min(version) FROM schema_version`).Scan(&rows, &version); err != nil || rows != 1 || version < 1 || version > schemaVersion {
-			return fmt.Errorf("versão de banco incompatível")
-		}
-		if version == schemaVersion {
-			return validatePrivate(ctx, s.db)
-		}
-
+		return fmt.Errorf("banco já inicializado")
 	}
 	if err := configure(ctx, s.db); err != nil {
 		return err
@@ -174,25 +166,19 @@ func (s *Store) initialize(ctx context.Context, seed catalog.Seed) error {
 	defer func() { _ = tx.Rollback() }()
 	_, err = tx.ExecContext(ctx, `
 CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
-INSERT INTO schema_version SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM schema_version);
+INSERT INTO schema_version SELECT 6 WHERE NOT EXISTS (SELECT 1 FROM schema_version);
 CREATE TABLE IF NOT EXISTS meals(id TEXT PRIMARY KEY,version INTEGER NOT NULL,occurred_at INTEGER NOT NULL,body TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS meals_time ON meals(occurred_at,id);
 CREATE TABLE IF NOT EXISTS requests(key TEXT PRIMARY KEY,hash TEXT NOT NULL,meal_id TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS foods(id TEXT PRIMARY KEY,version INTEGER NOT NULL,body TEXT NOT NULL,request_key TEXT NOT NULL UNIQUE,request_hash TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS inventory(name_key TEXT PRIMARY KEY,name TEXT NOT NULL,available INTEGER NOT NULL,version INTEGER NOT NULL,updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS inventory(name_key TEXT PRIMARY KEY,name TEXT NOT NULL,available INTEGER NOT NULL,version INTEGER NOT NULL,updated_at TEXT NOT NULL,expires_on TEXT);
 CREATE TABLE IF NOT EXISTS inventory_requests(key TEXT PRIMARY KEY,hash TEXT NOT NULL,result TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS kitchen_equipment(name_key TEXT PRIMARY KEY,name TEXT NOT NULL,description TEXT,available INTEGER NOT NULL,version INTEGER NOT NULL,updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS kitchen_equipment_requests(key TEXT PRIMARY KEY,hash TEXT NOT NULL,result TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS catalog_seed(id INTEGER PRIMARY KEY CHECK(id=1),seed_edition TEXT NOT NULL DEFAULT '',seed_sha256 TEXT NOT NULL DEFAULT '',seed_count INTEGER NOT NULL DEFAULT 0,seeded_at TEXT NOT NULL DEFAULT '');
-CREATE TABLE IF NOT EXISTS catalog_seed_foods(id TEXT PRIMARY KEY,body TEXT NOT NULL);
-UPDATE schema_version SET version=6;`)
+CREATE TABLE IF NOT EXISTS catalog_seed_foods(id TEXT PRIMARY KEY,body TEXT NOT NULL);`)
 	if err != nil {
 		return err
-	}
-	if version < 4 {
-		if _, err = tx.ExecContext(ctx, `ALTER TABLE inventory ADD COLUMN expires_on TEXT`); err != nil {
-			return err
-		}
 	}
 	if err = seedPrivate(ctx, tx, seed); err != nil {
 		return err
@@ -229,24 +215,4 @@ func seedPrivate(ctx context.Context, tx *sql.Tx, seed catalog.Seed) error {
 	}
 	_, err := tx.ExecContext(ctx, `INSERT INTO catalog_seed(id,seed_edition,seed_sha256,seed_count,seeded_at) VALUES(1,?,?,?,?)`, seed.Edition, seed.SHA256, len(seed.Foods), stamp)
 	return err
-}
-
-// Migrate explicitly converts an existing v1-v5 diary. The caller must stop
-// other processes and retain a consistent backup before requesting migration.
-func Migrate(ctx context.Context, path string, seed catalog.Seed) (*Store, error) {
-	db, err := connect(ctx, path, false)
-	if err != nil {
-		return nil, err
-	}
-	s := &Store{db: db}
-	var version int
-	if err = db.QueryRowContext(ctx, `SELECT version FROM schema_version`).Scan(&version); err != nil || version < 1 || version > schemaVersion {
-		_ = db.Close()
-		return nil, fmt.Errorf("versão de banco incompatível para migração")
-	}
-	if err = s.initialize(ctx, seed); err != nil {
-		_ = db.Close()
-		return nil, err
-	}
-	return s, nil
 }

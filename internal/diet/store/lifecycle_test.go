@@ -11,13 +11,27 @@ import (
 	"github.com/ArthurSens/fitness-mcp/internal/diet/catalog"
 )
 
-func migrateFixture(t *testing.T, path string) (*Store, error) {
+func assertOldDatabaseUnchanged(t *testing.T, path string) {
 	t.Helper()
-	seed, err := catalog.InitialSeed("")
+	before, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Migrate(context.Background(), path, seed)
+	if s, err := Open(path); err == nil {
+		_ = s.Close()
+		t.Fatal("old schema accepted")
+	}
+	if s, err := OpenPrivate(context.Background(), path); err == nil {
+		_ = s.Close()
+		t.Fatal("old schema accepted by strict Open")
+	}
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(before, after) {
+		t.Fatal("rejected old database was modified")
+	}
 }
 
 func TestSeedSnapshotAndNoReseed(t *testing.T) {
@@ -152,110 +166,6 @@ func TestRejectUnsupportedAndDamagedDatabasesWithoutRepair(t *testing.T) {
 				t.Fatal("rejected database was modified")
 			}
 		})
-	}
-}
-
-func TestManualMigrationPreservesFoodCorrectionsAndIsRepeatable(t *testing.T) {
-	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "v5.sqlite")
-	s, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	food := catalog.Food{ID: "custom:existing", Name: "Original custom food", Source: "Synthetic label", Version: 3, Per100g: catalog.Values{Calories: new(float64(123))}}
-	if _, err := s.CreateFood(ctx, "custom-operation", "custom-hash", food); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.db.Exec(`DELETE FROM foods WHERE id LIKE 'taco:%'; DROP TABLE catalog_seed; DROP TABLE catalog_seed_foods; UPDATE schema_version SET version=5`); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := OpenPrivate(ctx, path); err == nil {
-		t.Fatal("old schema migrated automatically")
-	}
-	s, err = migrateFixture(t, path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	saved, err := s.Food(ctx, food.ID)
-	if err != nil || !reflect.DeepEqual(saved, food) {
-		t.Fatalf("migration modified custom food: %+v %v", saved, err)
-	}
-	replayed, err := s.CreateFood(ctx, "custom-operation", "custom-hash", food)
-	if err != nil || !reflect.DeepEqual(replayed, food) {
-		t.Fatalf("migration lost idempotency: %+v %v", replayed, err)
-	}
-	base, err := s.Food(ctx, "taco:182")
-	if err != nil {
-		t.Fatal(err)
-	}
-	base.Name = "User correction after migration"
-	if _, err := s.UpdateFood(ctx, base, 1); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Close(); err != nil {
-		t.Fatal(err)
-	}
-	s, err = migrateFixture(t, path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = s.Close() }()
-	base, err = s.Food(ctx, "taco:182")
-	if err != nil || base.Name != "User correction after migration" {
-		t.Fatalf("repeated migration overwrote correction: %+v %v", base, err)
-	}
-}
-
-func TestMigrationFailureCanBeRetriedWithoutLosingData(t *testing.T) {
-	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "old.sqlite")
-	s, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	before, err := s.SetInventory(ctx, "stock-operation", "stock-hash", "arroz", "Arroz", true, nil, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = s.db.Exec(`DELETE FROM foods WHERE id LIKE 'taco:%'; DROP TABLE catalog_seed; DROP TABLE catalog_seed_foods; UPDATE schema_version SET version=5;
-CREATE TRIGGER fail_migration BEFORE INSERT ON foods WHEN NEW.id='taco:2' BEGIN SELECT RAISE(ABORT,'synthetic failure'); END;`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := migrateFixture(t, path); err == nil || !strings.Contains(err.Error(), "synthetic failure") {
-		t.Fatalf("migration failure not injected: %v", err)
-	}
-	db, err := connect(ctx, path, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var version, count int
-	if err := db.QueryRow(`SELECT version FROM schema_version`).Scan(&version); err != nil || version != 5 {
-		t.Fatalf("partial schema migration: %d %v", version, err)
-	}
-	if err := db.QueryRow(`SELECT count(*) FROM foods`).Scan(&count); err != nil || count != 0 {
-		t.Fatalf("partial reference import: %d %v", count, err)
-	}
-	if _, err := db.Exec(`DROP TRIGGER fail_migration`); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
-	s, err = migrateFixture(t, path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = s.Close() }()
-	replayed, err := s.SetInventory(ctx, "stock-operation", "stock-hash", "arroz", "Arroz", true, nil, false)
-	if err != nil || !replayed.Replayed || !reflect.DeepEqual(replayed.Item, before.Item) {
-		t.Fatalf("migration retry lost inventory/replay: %+v %v", replayed, err)
 	}
 }
 

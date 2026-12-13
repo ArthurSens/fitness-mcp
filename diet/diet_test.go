@@ -146,9 +146,6 @@ func TestAdditionalCatalogImportedOnlyOnce(t *testing.T) {
 	if err := os.Remove(file); err != nil {
 		t.Fatal(err)
 	}
-	if err := diet.Migrate(ctx, diet.Config{DBPath: filepath.Join(root, "diet.sqlite"), Timezone: "UTC", FoodsFile: file}); err != nil {
-		t.Fatalf("completed migration still depends on removed import file: %v", err)
-	}
 	reopened, err := diet.New(ctx, diet.Config{DBPath: filepath.Join(root, "diet.sqlite"), Timezone: "UTC", FoodsFile: file})
 	if err != nil {
 		t.Fatal(err)
