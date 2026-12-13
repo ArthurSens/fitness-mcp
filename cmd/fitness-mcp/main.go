@@ -14,9 +14,7 @@ import (
 	"time"
 	_ "time/tzdata"
 
-	"github.com/ArthurSens/fitness-mcp/internal/diet/catalog"
-	"github.com/ArthurSens/fitness-mcp/internal/diet/service"
-	"github.com/ArthurSens/fitness-mcp/internal/diet/store"
+	"github.com/ArthurSens/fitness-mcp/diet"
 	"github.com/ArthurSens/fitness-mcp/internal/garmin"
 	"github.com/ArthurSens/fitness-mcp/internal/mcpserver"
 	"github.com/ArthurSens/fitness-mcp/internal/telemetry"
@@ -86,24 +84,22 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("FITNESS_TIMEZONE inválido")
 	}
-	c, err := catalog.New(os.Getenv("DIET_FOODS_FILE"))
+	diary, err := diet.New(ctx, diet.Config{
+		DBPath:   env("DIET_DB_PATH", filepath.Join(root, "diet.sqlite")),
+		Timezone: loc.String(), FoodsFile: os.Getenv("DIET_FOODS_FILE"),
+	})
 	if err != nil {
 		return err
 	}
-	db, err := store.Open(env("DIET_DB_PATH", filepath.Join(root, "diet.sqlite")))
-	if err != nil {
-		return err
-	}
-	defer func() { _ = db.Close() }()
-	diet := &service.Service{Catalog: c, Store: db, Location: loc}
+	defer func() { _ = diary.Close() }()
 	g := &garmin.Service{DataDir: garminDir, TokenFile: tokens, Location: loc}
 	if command == "doctor" {
-		c, err = diet.FoodCatalog(ctx)
+		foodCount, err := diary.FoodCount(ctx)
 		if err != nil {
 			return err
 		}
 		_, statErr := os.Stat(tokens)
-		out := map[string]any{"version": mcpserver.Version, "diet_ready": db.Ping(ctx) == nil, "food_count": c.Count(), "timezone": loc.String(), "garmin_session_present": statErr == nil, "garmin_authentication_checked": checkGarmin}
+		out := map[string]any{"version": mcpserver.Version, "diet_ready": diary.Ping(ctx) == nil, "food_count": foodCount, "timezone": diary.Timezone(), "garmin_session_present": statErr == nil, "garmin_authentication_checked": checkGarmin}
 		var checkErr error
 		if checkGarmin {
 			unlock, e := garmin.Lock(ctx, garminDir)
@@ -136,7 +132,7 @@ func run() error {
 			fmt.Fprintln(os.Stderr, "telemetry: shutdown did not complete")
 		}
 	}()
-	server, err := mcpserver.New(diet, g)
+	server, err := mcpserver.New(diary, g)
 	if err != nil {
 		return err
 	}

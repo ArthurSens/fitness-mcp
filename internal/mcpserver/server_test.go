@@ -4,9 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/ArthurSens/fitness-mcp/internal/diet/catalog"
-	"github.com/ArthurSens/fitness-mcp/internal/diet/service"
-	"github.com/ArthurSens/fitness-mcp/internal/diet/store"
+	"github.com/ArthurSens/fitness-mcp/diet"
 	"github.com/ArthurSens/fitness-mcp/internal/garmin"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"path/filepath"
@@ -17,17 +15,13 @@ import (
 
 func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
 	root := t.TempDir()
-	db, err := store.Open(filepath.Join(root, "diet.sqlite"))
+	diary, err := diet.New(context.Background(), diet.Config{DBPath: filepath.Join(root, "diet.sqlite"), Timezone: "America/Sao_Paulo"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = db.Close() }()
-	c, err := catalog.New("")
-	if err != nil {
-		t.Fatal(err)
-	}
+	defer func() { _ = diary.Close() }()
 	loc, _ := time.LoadLocation("America/Sao_Paulo")
-	s, err := New(&service.Service{Catalog: c, Store: db, Location: loc}, &garmin.Service{DataDir: filepath.Join(root, "garmin"), TokenFile: filepath.Join(root, "missing.json"), Location: loc})
+	s, err := New(diary, &garmin.Service{DataDir: filepath.Join(root, "garmin"), TokenFile: filepath.Join(root, "missing.json"), Location: loc})
 	if err != nil {
 		t.Fatal(err)
 	}
