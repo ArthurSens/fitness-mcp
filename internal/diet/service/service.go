@@ -9,14 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ArthurSens/fitness-mcp/internal/diet/catalog"
 	"github.com/ArthurSens/fitness-mcp/internal/diet/domain"
 	"github.com/ArthurSens/fitness-mcp/internal/diet/store"
 	"github.com/google/uuid"
 )
 
 type Service struct {
-	Catalog  *catalog.Catalog
 	Store    *store.Store
 	Location *time.Location
 }

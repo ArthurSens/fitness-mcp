@@ -55,7 +55,7 @@ func Register(server *mcp.Server, s *service.Service) {
 		out, err := s.CreateFood(ctx, in)
 		return nil, out, err
 	})
-	mcp.AddTool(server, write("diet_update_food", "Corrige cadastro completo de alimento com ID e expected_version atuais de diet_search_foods. Não altera valores das refeições salvas; novas refeições e recálculos explícitos usam o cadastro corrigido.", true), func(ctx context.Context, _ *mcp.CallToolRequest, in service.UpdateFoodInput) (*mcp.CallToolResult, any, error) {
+	mcp.AddTool(server, write("diet_update_food", "Corrige um alimento do banco, inclusive sua cópia inicial da TACO, com ID e expected_version atuais. Marca os valores como informados pelo usuário e preserva a referência original. Não altera refeições salvas; novos cálculos usam a correção.", true), func(ctx context.Context, _ *mcp.CallToolRequest, in service.UpdateFoodInput) (*mcp.CallToolResult, any, error) {
 		out, err := s.UpdateFood(ctx, in)
 		return nil, out, err
 	})

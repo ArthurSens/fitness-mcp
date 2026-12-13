@@ -22,11 +22,11 @@ func TestVersionOneMigrationPreservesMealsAndRetries(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Reproduce the previous schema, including existing meals and request keys.
-	if _, err := s.db.Exec(`DROP TABLE foods; ALTER TABLE inventory DROP COLUMN expires_on; UPDATE schema_version SET version=1`); err != nil {
+	if _, err := s.db.Exec(`DROP TABLE foods; ALTER TABLE inventory DROP COLUMN expires_on; DROP TABLE catalog_seed; DROP TABLE catalog_seed_foods; UPDATE schema_version SET version=1`); err != nil {
 		t.Fatal(err)
 	}
 	_ = s.Close()
-	s, err = Open(path)
+	s, err = migrateFixture(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,11 +36,11 @@ func TestVersionOneMigrationPreservesMealsAndRetries(t *testing.T) {
 		t.Fatalf("migration altered meal/retry: %+v %v", replay, err)
 	}
 	foods, err := s.Foods(ctx)
-	if err != nil || len(foods) != 0 {
+	if err != nil || len(foods) != 597 {
 		t.Fatalf("foods: %+v %v", foods, err)
 	}
 	var version int
-	if err := s.db.QueryRow(`SELECT version FROM schema_version`).Scan(&version); err != nil || version != 5 {
+	if err := s.db.QueryRow(`SELECT version FROM schema_version`).Scan(&version); err != nil || version != 6 {
 		t.Fatalf("schema %d %v", version, err)
 	}
 }

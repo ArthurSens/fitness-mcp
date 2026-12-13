@@ -5,11 +5,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
-	"path/filepath"
 	"time"
 
+	"github.com/ArthurSens/fitness-mcp/internal/diet/catalog"
 	"github.com/ArthurSens/fitness-mcp/internal/diet/domain"
 	_ "modernc.org/sqlite"
 )
@@ -21,76 +20,22 @@ var ErrDeleted = errors.New("registro dessa idempotency_key foi excluído; use o
 
 type Store struct{ db *sql.DB }
 
+// Open is the internal open-or-create convenience. Older schemas require an
+// explicit call to Migrate; ordinary startup never imports or converts them.
 func Open(path string) (*Store, error) {
-	if path == "" || path == ":memory:" {
-		return nil, fmt.Errorf("informe um caminho persistente para SQLite")
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-		return nil, fmt.Errorf("não foi possível criar diretório de dados")
-	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
-	if err != nil {
-		return nil, fmt.Errorf("não foi possível abrir banco")
-	}
-	_ = f.Close()
-	if err := os.Chmod(path, 0600); err != nil {
+	ctx := context.Background()
+	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
+		seed, err := catalog.InitialSeed("")
+		if err != nil {
+			return nil, err
+		}
+		return CreatePrivate(ctx, path, seed)
+	} else if err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", path)
-	if err != nil {
-		return nil, err
-	}
-	db.SetMaxOpenConns(1)
-	s := &Store{db}
-	_, err = db.Exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;
-CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
-INSERT INTO schema_version SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM schema_version);
-CREATE TABLE IF NOT EXISTS meals(id TEXT PRIMARY KEY,version INTEGER NOT NULL,occurred_at INTEGER NOT NULL,body TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS meals_time ON meals(occurred_at,id);
-CREATE TABLE IF NOT EXISTS requests(key TEXT PRIMARY KEY,hash TEXT NOT NULL,meal_id TEXT NOT NULL);`)
-	if err != nil {
-		_ = db.Close()
-		return nil, err
-	}
-	var version int
-	if err = db.QueryRow(`SELECT version FROM schema_version`).Scan(&version); err != nil || (version < 1 || version > 5) {
-		_ = db.Close()
-		return nil, fmt.Errorf("versão de banco incompatível")
-	}
-
-	tx, err := db.Begin()
-	if err != nil {
-		_ = db.Close()
-		return nil, err
-	}
-	_, err = tx.Exec(`CREATE TABLE IF NOT EXISTS foods (
- id TEXT PRIMARY KEY, version INTEGER NOT NULL, body TEXT NOT NULL,
- request_key TEXT NOT NULL UNIQUE, request_hash TEXT NOT NULL);
- CREATE TABLE IF NOT EXISTS inventory (
- name_key TEXT PRIMARY KEY, name TEXT NOT NULL, available INTEGER NOT NULL,
- version INTEGER NOT NULL, updated_at TEXT NOT NULL);
- CREATE TABLE IF NOT EXISTS inventory_requests (
- key TEXT PRIMARY KEY, hash TEXT NOT NULL, result TEXT NOT NULL);
- CREATE TABLE IF NOT EXISTS kitchen_equipment (
- name_key TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT,
- available INTEGER NOT NULL, version INTEGER NOT NULL, updated_at TEXT NOT NULL);
- CREATE TABLE IF NOT EXISTS kitchen_equipment_requests (
- key TEXT PRIMARY KEY, hash TEXT NOT NULL, result TEXT NOT NULL);
- UPDATE schema_version SET version=5;`)
-	if err == nil && version < 4 {
-		_, err = tx.Exec("ALTER TABLE inventory ADD COLUMN expires_on TEXT")
-	}
-	if err != nil {
-		_ = tx.Rollback()
-		_ = db.Close()
-		return nil, err
-	}
-	if err = tx.Commit(); err != nil {
-		_ = db.Close()
-		return nil, err
-	}
-	return s, nil
+	return OpenPrivate(ctx, path)
 }
+
 func (s *Store) Close() error                   { return s.db.Close() }
 func (s *Store) Ping(ctx context.Context) error { return s.db.PingContext(ctx) }
 func decode(raw string) (domain.Meal, error) {

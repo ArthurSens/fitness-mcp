@@ -19,13 +19,13 @@ func TestEquipmentVersionFourMigrationPreservesFoodStock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.Exec(`DROP TABLE kitchen_equipment; DROP TABLE kitchen_equipment_requests; UPDATE schema_version SET version=4;`); err != nil {
+	if _, err := s.db.Exec(`DROP TABLE kitchen_equipment; DROP TABLE kitchen_equipment_requests; DELETE FROM foods WHERE id LIKE 'taco:%'; DROP TABLE catalog_seed; DROP TABLE catalog_seed_foods; UPDATE schema_version SET version=4;`); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}
-	s, err = Open(path)
+	s, err = migrateFixture(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestEquipmentVersionFourMigrationPreservesFoodStock(t *testing.T) {
 		t.Fatal(err)
 	}
 	var version int
-	if err := s.db.QueryRow(`SELECT version FROM schema_version`).Scan(&version); err != nil || version != 5 {
+	if err := s.db.QueryRow(`SELECT version FROM schema_version`).Scan(&version); err != nil || version != 6 {
 		t.Fatalf("schema %d %v", version, err)
 	}
 }

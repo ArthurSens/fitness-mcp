@@ -20,7 +20,8 @@ python scripts/import_taco.py /caminho/taco.xlsx
 go test ./internal/diet/catalog
 ```
 
-O Excel não é incluído no Git. O JSON gerado é incorporado ao executável para cálculos offline.
+O Excel não é incluído no Git. O JSON gerado é incorporado ao executável para a carga inicial offline. Depois
+da criação ou migração explícita, os cálculos consultam somente o SQLite.
 
 Os números usam a precisão publicada: kcal inteiras e gramas com uma casa decimal. Quatro resíduos negativos de carboidrato por diferença, menores que 0,05 g em magnitude, arredondam para zero nessa precisão: códigos 288, 322, 337 e 400.
 
@@ -70,9 +71,10 @@ não houve consumo. Calorias completas não tornam os macros completos.
 ## Alimentos cadastrados pelo MCP
 
 `diet_create_food` e `diet_update_food` persistem alimentos personalizados no
-SQLite local, separados da TACO e do arquivo adicional. Cada cadastro tem ID
+SQLite do diário. A TACO e o arquivo adicional também são copiados para esse
+banco na criação ou migração manual. Cada cadastro personalizado tem ID
 `custom:<uuid>`, versão, origem, datas e base nutricional. A busca e o cálculo
-combinam as fontes a cada chamada. `complete=false` informa nutrientes ausentes,
+consultam somente os registros daquele diário a cada chamada. `complete=false` informa nutrientes ausentes,
 mas não bloqueia refeições que tenham calorias. Esses valores não herdam a
 atribuição à TACO.
 
@@ -115,3 +117,19 @@ O inventário não guarda quantidades nem composição e não é alterado pelo d
 Remoções mantêm tombstones; as operações guardam seus resultados para que um retry
 antigo não ressuscite um alimento removido depois. Reutilizar chave com outro
 conteúdo é recusado. `updated_at` informa a última declaração, não frescor físico.
+
+## Cópias privadas e correções
+
+Todos os catálogos são privados, sem modo alternativo gravado no banco. A carga
+inicial registra a edição, SHA-256 e quantidade da referência em `catalog_seed`;
+`catalog_seed_foods` conserva os dados completos de origem, incluindo marcadores
+`Tr`, `NA` e valores ausentes. A tabela `foods` contém as cópias editáveis.
+O SHA-256 usa o JSON embutido; quando há arquivo adicional, usa a serialização
+normalizada do conjunto inicial importado. Nenhum alimento é buscado na rede.
+
+A ferramenta `diet_update_food` também aceita os IDs `taco:` do próprio diário.
+A correção substitui os dados atuais, preserva a referência original e retorna
+`provenance.modified_by=user`, separadamente de `reference_source` e
+`reference_catalog`. Isso não modifica a publicação da TACO nem outras contas.
+A tabela completa e sua referência acompanham o backup do SQLite. Reabrir ou
+restaurar não acrescenta alimentos da versão atual do executável.

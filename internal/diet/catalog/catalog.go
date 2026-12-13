@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"crypto/sha256"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -43,7 +44,16 @@ func (b NutritionBasis) Valid() bool {
 		(b.Unit == "g" || b.Unit == "ml") && b.Nutrients.Calories != nil && b.Nutrients.Nutrients().Valid()
 }
 
+// Provenance distinguishes a private reference copy from user corrections.
+// The complete original reference is retained separately in SQLite.
+type Provenance struct {
+	ReferenceCatalog string `json:"reference_catalog,omitempty"`
+	ReferenceSource  string `json:"reference_source,omitempty"`
+	ModifiedBy       string `json:"modified_by,omitempty"`
+}
+
 type Food struct {
+	Provenance             *Provenance     `json:"provenance,omitempty"`
 	Brand                  string          `json:"brand,omitempty"`
 	Preparation            string          `json:"preparation,omitempty"`
 	Source                 string          `json:"source,omitempty"`
@@ -86,6 +96,11 @@ func New(extraPath string) (*Catalog, error) {
 		}
 		foods = append(foods, extra...)
 	}
+	return FromFoods(foods)
+}
+
+// FromFoods builds a catalog exclusively from the supplied records.
+func FromFoods(foods []Food) (*Catalog, error) {
 	c := &Catalog{byID: map[string]Food{}}
 	for _, f := range foods {
 		if f.ID == "" || len(f.ID) > 128 || strings.TrimSpace(f.Name) == "" || len(f.Name) > 500 {
@@ -289,4 +304,28 @@ func (c *Catalog) WithFoods(extra []Food) (*Catalog, error) {
 		out.byID[f.ID] = f
 	}
 	return out, nil
+}
+
+// Seed identifies the exact reference dataset used for initial provisioning.
+type Seed struct {
+	Edition string
+	SHA256  string
+	Foods   []Food
+}
+
+func InitialSeed(extraPath string) (Seed, error) {
+	c, err := New(extraPath)
+	if err != nil {
+		return Seed{}, err
+	}
+	data := bundled
+	edition := "TACO-4-2011/project-subset-v1"
+	if extraPath != "" {
+		data, err = json.Marshal(c.foods)
+		if err != nil {
+			return Seed{}, err
+		}
+		edition += "+json"
+	}
+	return Seed{Edition: edition, SHA256: fmt.Sprintf("%x", sha256.Sum256(data)), Foods: c.foods}, nil
 }

@@ -18,7 +18,7 @@ func TestInventoryVersionThreeMigrationPreservesStateAndReplay(t *testing.T) {
 	hash := fmt.Sprintf("%x", sha256.Sum256([]byte(`{"Name":"arroz","Action":"add"}`)))
 	_, err = s.db.Exec(`
  ALTER TABLE inventory DROP COLUMN expires_on;
- UPDATE schema_version SET version=3;
+ DELETE FROM foods WHERE id LIKE 'taco:%'; DROP TABLE catalog_seed; DROP TABLE catalog_seed_foods; UPDATE schema_version SET version=3;
  INSERT INTO inventory VALUES('arroz','Arroz',1,1,'2026-12-01T12:00:00Z');
  INSERT INTO inventory_requests VALUES(?,?,?);`, "old-add", hash,
 		`{"name":"Arroz","available":true,"version":1,"updated_at":"2026-12-01T12:00:00Z"}`)
@@ -28,7 +28,7 @@ func TestInventoryVersionThreeMigrationPreservesStateAndReplay(t *testing.T) {
 	if err = s.Close(); err != nil {
 		t.Fatal(err)
 	}
-	s, err = Open(path)
+	s, err = migrateFixture(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

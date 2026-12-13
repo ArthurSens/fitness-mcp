@@ -117,7 +117,7 @@ func TestExplicitConfigAndIndependentDiaries(t *testing.T) {
 	}
 }
 
-func TestLegacyAdditionalCatalog(t *testing.T) {
+func TestAdditionalCatalogImportedOnlyOnce(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
 	file := filepath.Join(root, "foods.json")
@@ -140,6 +140,26 @@ func TestLegacyAdditionalCatalog(t *testing.T) {
 			t.Fatalf("missing legacy food %s: %v", id, got)
 		}
 	}
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := diet.Migrate(ctx, diet.Config{DBPath: filepath.Join(root, "diet.sqlite"), Timezone: "UTC", FoodsFile: file}); err != nil {
+		t.Fatalf("completed migration still depends on removed import file: %v", err)
+	}
+	reopened, err := diet.New(ctx, diet.Config{DBPath: filepath.Join(root, "diet.sqlite"), Timezone: "UTC", FoodsFile: file})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = reopened.Close() })
+	cs = connect(t, ctx, reopened)
+	got := call(t, ctx, cs, "diet_search_foods", map[string]any{"query": "custom:example"})
+	if got["foods"].([]any)[0].(map[string]any)["per_100g"].(map[string]any)["calories_kcal"] != float64(123) {
+		t.Fatalf("persisted import lost: %v", got)
+	}
+
 }
 
 func TestInvalidConfigAndCancellation(t *testing.T) {
