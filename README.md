@@ -48,6 +48,58 @@ Use caminhos absolutos. `.env` é carregado apenas quando informado:
 
 Variáveis já exportadas têm prioridade. O exemplo `.env.example` não deve substituir uma configuração existente.
 
+## Biblioteca Go de alimentação
+
+Outros módulos Go podem importar `github.com/ArthurSens/fitness-mcp/diet`.
+O comando local também usa esse pacote; regras, armazenamento e os 13 handlers
+`diet_` continuam sendo a mesma implementação.
+
+```go
+diary, err := diet.New(ctx, diet.Config{
+    DBPath:    "/caminho/de/desenvolvimento/diet.sqlite",
+    Timezone:  "America/Sao_Paulo",
+    FoodsFile: "", // JSON adicional opcional, como DIET_FOODS_FILE no CLI
+})
+if err != nil {
+    return err
+}
+defer diary.Close()
+
+server := mcp.NewServer(&mcp.Implementation{Name: "meu-consumidor", Version: "dev"}, nil)
+diary.RegisterTools(server)
+return server.Run(ctx, &mcp.StdioTransport{})
+```
+
+O exemplo é o corpo de uma função que recebe `ctx context.Context` e retorna
+`error`, com imports de `github.com/ArthurSens/fitness-mcp/diet` e
+`github.com/modelcontextprotocol/go-sdk/mcp`.
+
+`DBPath` e `Timezone` são obrigatórios. O fuso segue `time.LoadLocation`; prefira
+um nome IANA como no exemplo (`Local` usa o fuso do sistema, como no CLI).
+A biblioteca não lê variáveis de configuração do CLI, não inicia telemetria, não
+registra Garmin nem `connection_status` e não escolhe transporte ou identidade.
+O consumidor mantém o diário aberto enquanto suas ferramentas estiverem em uso,
+encerra o transporte e então chama `Close`. `Ping(ctx)`, `FoodCount(ctx)` e
+`Timezone()` permitem implementar seu próprio status sem acessar tipos internos.
+O registro deve ocorrer uma vez por servidor, antes de atender chamadas.
+
+**Esta primeira API preserva o comportamento local:** `New` abre ou cria o SQLite,
+cria o diretório quando necessário e aplica as migrações existentes. Não equivale
+às futuras operações de provisionamento exclusivo `Create` e abertura somente
+de banco existente `Open`. Não houve mudança no schema ou migração do catálogo.
+A consulta continua combinando TACO embutida, JSON adicional opcional e alimentos
+cadastrados no banco; somente itens `custom:` do banco podem ser corrigidos.
+IDs, schemas, respostas (inclusive `storage=local`), unidades, fusos, paginação,
+versões, idempotência e nutrientes de refeições anteriores são preservados.
+Um banco por instância permite separar dados locais, mas autenticação e seleção
+segura de conta ainda são responsabilidade de uma aplicação futura.
+
+Use a mesma versão compatível do SDK MCP do `go.mod`. A biblioteca permanece no
+módulo existente, com o requisito de Go 1.26.5+. Publicação de uma versão e consumo
+sem caminhos locais ficam para depois da validação; nenhuma tag é criada por
+essa extração. O pacote `diet` não importa Garmin nem a telemetria do CLI, embora
+essas dependências continuem declaradas no módulo compartilhado.
+
 ## Telemetria OpenTelemetry
 
 Tracing e métricas MCP são opcionais e desabilitados por padrão. Para exportar
