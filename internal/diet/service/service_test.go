@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -27,12 +26,8 @@ func fixture(t *testing.T) (*Service, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	c, err := catalog.New("")
-	if err != nil {
-		t.Fatal(err)
-	}
 	loc, _ := time.LoadLocation("America/Sao_Paulo")
-	return &Service{c, db, loc}, path
+	return &Service{Store: db, Location: loc}, path
 }
 func record(key, stamp string) RecordInput {
 	return RecordInput{IdempotencyKey: key, OccurredAt: stamp, Label: "Almoço", Items: []domain.ItemInput{{FoodID: "taco:182", Grams: 100}}}
@@ -126,22 +121,26 @@ func TestInclusiveLocalDatesAndTotalsIgnorePagination(t *testing.T) {
 func TestSnapshotPreservedAndOptimisticUpdate(t *testing.T) {
 	s, _ := fixture(t)
 	ctx := context.Background()
-	extra := filepath.Join(t.TempDir(), "custom.json")
+	var foodID string
+	version := 0
 	writeFood := func(kcal int) {
 		t.Helper()
-		body := fmt.Sprintf(`[{"id":"custom:brand","name":"Produto de teste","per_100g":{"calories_kcal":%d,"protein_g":10,"carbohydrates_g":20,"fat_g":5,"fiber_g":2}}]`, kcal)
-		if err := os.WriteFile(extra, []byte(body), 0600); err != nil {
-			t.Fatal(err)
-		}
+		f := foodInput(float64(kcal))
 		var err error
-		s.Catalog, err = catalog.New(extra)
+		var saved catalog.Food
+		if version == 0 {
+			saved, err = s.CreateFood(ctx, CreateFoodInput{IdempotencyKey: "snapshot-food", Food: f})
+		} else {
+			saved, err = s.UpdateFood(ctx, UpdateFoodInput{ID: foodID, ExpectedVersion: version, Food: f})
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
+		foodID, version = saved.ID, saved.Version
 	}
 	writeFood(100)
 	in := record("snapshot", "2026-11-29T12:00:00-03:00")
-	in.Items = []domain.ItemInput{{FoodID: "custom:brand", Grams: 100, Estimated: true}}
+	in.Items = []domain.ItemInput{{FoodID: foodID, Grams: 100, Estimated: true}}
 	r, err := s.Record(ctx, in)
 	if err != nil {
 		t.Fatal(err)

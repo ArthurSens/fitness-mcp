@@ -37,7 +37,7 @@ Por padrão, os dados ficam em `os.UserConfigDir()/fitness-mcp/`
 | `FITNESS_DATA_DIR` | Diretório de dados; contém `diet.sqlite` e `garmin/` |
 | `FITNESS_TIMEZONE` | Fuso IANA; padrão `America/Sao_Paulo` |
 | `DIET_DB_PATH` | Sobrescreve o caminho do diário SQLite |
-| `DIET_FOODS_FILE` | Catálogo JSON adicional opcional |
+| `DIET_FOODS_FILE` | JSON adicional importado apenas na criação |
 | `GARMIN_TOKEN_FILE` | Sobrescreve `garmin/tokens.json` |
 
 Use caminhos absolutos. `.env` é carregado apenas quando informado:
@@ -83,21 +83,25 @@ encerra o transporte e então chama `Close`. `Ping(ctx)`, `FoodCount(ctx)` e
 `Timezone()` permitem implementar seu próprio status sem acessar tipos internos.
 O registro deve ocorrer uma vez por servidor, antes de atender chamadas.
 
-**Esta primeira API preserva o comportamento local:** `New` abre ou cria o SQLite,
-cria o diretório quando necessário e aplica as migrações existentes. Não equivale
-às futuras operações de provisionamento exclusivo `Create` e abertura somente
-de banco existente `Open`. Não houve mudança no schema ou migração do catálogo.
-A consulta continua combinando TACO embutida, JSON adicional opcional e alimentos
-cadastrados no banco; somente itens `custom:` do banco podem ser corrigidos.
-IDs, schemas, respostas (inclusive `storage=local`), unidades, fusos, paginação,
-versões, idempotência e nutrientes de refeições anteriores são preservados.
-Um banco por instância permite separar dados locais, mas autenticação e seleção
-segura de conta ainda são responsabilidade de uma aplicação futura.
+Todos os diários usam um catálogo privado no SQLite, inclusive no MCP local.
+`Create(ctx, cfg)` reserva exclusivamente um arquivo novo e importa a TACO (e o
+JSON adicional opcional) na mesma transação do schema e dos metadados da carga.
+`Open(ctx, cfg)` exige um arquivo existente com schema atual e carga concluída;
+nunca cria banco, repõe alimentos ausentes ou importa novamente a TACO.
+`New` escolhe entre essas duas operações para a conveniência do CLI.
+
+Buscas e cálculos leem somente os alimentos daquele banco; atualizações do executável não trocam a sua
+edição da tabela. Itens `taco:` e `custom:` podem ser corrigidos com versão atual.
+`provenance` distingue valores informados pelo usuário da referência inicial,
+cuja cópia completa é preservada no SQLite. Refeições salvas mantêm seus
+nutrientes e versões, até uma substituição explícita dos seus itens.
+
+Veja [armazenamento e recuperação do diário](docs/diet-storage.md).
 
 Use a mesma versão compatível do SDK MCP do `go.mod`. A biblioteca permanece no
-módulo existente, com o requisito de Go 1.26.5+. Publicação de uma versão e consumo
-sem caminhos locais ficam para depois da validação; nenhuma tag é criada por
-essa extração. O pacote `diet` não importa Garmin nem a telemetria do CLI, embora
+módulo existente, com o requisito de Go 1.26.5+. Consumidores podem fixar uma tag
+ou pseudoversão desse módulo; esta implementação não cria tags automaticamente.
+O pacote `diet` não importa Garmin nem a telemetria do CLI, embora
 essas dependências continuem declaradas no módulo compartilhado.
 
 ## Telemetria OpenTelemetry
@@ -307,7 +311,6 @@ anterior; omitir preserva enquanto o item continua disponível; `null` apaga.
 Ao readicionar um item removido sem informar data, a validade fica desconhecida.
 `diet_list_inventory` e o resultado da atualização retornam `expires_on` como data
 ou `null`. Datas passadas são aceitas e itens vencidos continuam disponíveis.
-Bancos existentes são migrados automaticamente, com validade inicialmente desconhecida.
 A skill de receitas considera a validade para reduzir desperdício como critério
 complementar à alimentação balanceada, ingestão e gasto do dia. Pode usar alimentos
 vencidos, informando quais são e há quantos dias venceram.
@@ -348,7 +351,7 @@ perguntados apenas quando determinam a viabilidade. Respostas sobre disponibilid
 são usadas no contexto da recomendação, sem alterar o inventário pela skill.
 O gerenciamento permanece na conversa, fora dela; não se inventam especificações.
 Delivery não exige esse inventário. A skill de registro de refeições não foi alterada.
-Bancos existentes são migrados automaticamente, com inventário de utensílios vazio.
+Diários novos começam com inventário de utensílios vazio.
 
 ## Desenvolvimento e verificação
 
@@ -369,7 +372,7 @@ A primeira execução requer acesso à internet e `curl`. A configuração fica 
 conforme a [integração oficial](https://github.com/golangci/golangci-lint-action).
 
 Os testes usam SQLite temporário, SDK MCP real e HTTP simulado. Cobrem refeições,
-cadastros, migração do schema alimentar, concorrência, paginação, falhas parciais,
+cadastros, criação e abertura do banco, concorrência, paginação, falhas parciais,
 isolamento entre módulos, replay após reinício, escritas incertas e bytes/CRC do FIT.
 O smoke test inicia o binário por stdio com diretório temporário, descobre as 30
 ferramentas, verifica inventários de alimentos e utensílios, calcula uma sugestão sem consumo e registra uma

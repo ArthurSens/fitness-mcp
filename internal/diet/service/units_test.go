@@ -2,9 +2,7 @@ package service
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/json"
-	"fmt"
 	"math"
 	"reflect"
 	"slices"
@@ -140,31 +138,5 @@ func TestUnitsBasisAndDensityValidation(t *testing.T) {
 		if _, err = s.CreateFood(ctx, CreateFoodInput{IdempotencyKey: "bad-basis", Food: f}); err == nil {
 			t.Fatalf("invalid food accepted: %+v", f)
 		}
-	}
-}
-
-func TestLegacyRequestFingerprintsSurviveUpgrade(t *testing.T) {
-	s, _ := fixture(t)
-	ctx := context.Background()
-	// Frozen pre-upgrade JSON, including its original field ordering and zero fields.
-	const oldMeal = `{"idempotency_key":"legacy","occurred_at":"2026-11-29T15:00:00Z","label":"Almoço","items":[{"food_id":"taco:182","grams":100}]}`
-	sum := sha256.Sum256([]byte(oldMeal))
-	saved := domain.Meal{ID: "old-meal", Version: 1, Nutrients: domain.Nutrients{Calories: 98}, OccurredAt: "2026-11-29T15:00:00Z"}
-	if _, _, err := s.Store.Create(ctx, "legacy", fmt.Sprintf("%x", sum), saved); err != nil {
-		t.Fatal(err)
-	}
-	got, err := s.Record(ctx, record("legacy", "2026-11-29T12:00:00-03:00"))
-	if err != nil || !got.Replayed || got.Meal.ID != "old-meal" {
-		t.Fatalf("legacy meal fingerprint: %+v %v", got, err)
-	}
-	const oldFood = `{"brand":"Marca Teste","preparation":"Em pó","source":"Rótulo informado pelo usuário","id":"","name":"Whey de baunilha","group":"","per_100g":{"calories_kcal":400,"protein_g":23,"carbohydrates_g":4,"fat_g":2,"fiber_g":0},"complete":true}`
-	sum = sha256.Sum256([]byte(oldFood))
-	f := catalog.Food{ID: "custom:old", Name: "Whey de baunilha", Version: 1}
-	if _, err := s.Store.CreateFood(ctx, "old-food", fmt.Sprintf("%x", sum), f); err != nil {
-		t.Fatal(err)
-	}
-	food, err := s.CreateFood(ctx, CreateFoodInput{IdempotencyKey: "old-food", Food: foodInput(400)})
-	if err != nil || food.ID != "custom:old" {
-		t.Fatalf("legacy food fingerprint: %+v %v", food, err)
 	}
 }

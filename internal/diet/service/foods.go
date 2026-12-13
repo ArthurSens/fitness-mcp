@@ -30,7 +30,7 @@ type CreateFoodInput struct {
 }
 
 type UpdateFoodInput struct {
-	ID              string    `json:"id" jsonschema:"ID custom: de alimento cadastrado no SQLite. TACO e catálogo de arquivo não são editáveis por esta ferramenta."`
+	ID              string    `json:"id" jsonschema:"ID do alimento no SQLite, inclusive taco: ou custom:. Use diet_search_foods."`
 	ExpectedVersion int       `json:"expected_version" jsonschema:"Versão atual retornada por search_foods; impede sobrescrever outra correção."`
 	Food            FoodInput `json:"food" jsonschema:"Cadastro completo corrigido. Substitui os dados do alimento; não altera refeições salvas."`
 }
@@ -63,17 +63,8 @@ func (s *Service) CreateFood(ctx context.Context, in CreateFoodInput) (catalog.F
 		return catalog.Food{}, err
 	}
 	hash := fmt.Sprintf("%x", sha256.Sum256(b))
-	// Avoid even a theoretical collision with IDs in an optional file catalog.
-	for {
-		f.ID = "custom:" + uuid.NewString()
-		r, err := s.Catalog.Search(f.ID, 1)
-		if err != nil {
-			return catalog.Food{}, err
-		}
-		if r.Matches == 0 {
-			break
-		}
-	}
+	f.ID = "custom:" + uuid.NewString()
+	f.Provenance = &catalog.Provenance{ModifiedBy: "user"}
 	f.Version = 1
 	f.CreatedAt = time.Now().UTC().Format(time.RFC3339Nano)
 	f.UpdatedAt = f.CreatedAt
@@ -81,8 +72,8 @@ func (s *Service) CreateFood(ctx context.Context, in CreateFoodInput) (catalog.F
 }
 
 func (s *Service) UpdateFood(ctx context.Context, in UpdateFoodInput) (catalog.Food, error) {
-	if !strings.HasPrefix(in.ID, "custom:") || in.ExpectedVersion < 1 {
-		return catalog.Food{}, fmt.Errorf("informe ID custom: e expected_version maior que zero")
+	if in.ID == "" || in.ExpectedVersion < 1 {
+		return catalog.Food{}, fmt.Errorf("informe ID do banco e expected_version maior que zero")
 	}
 	f, err := in.Food.validated()
 	if err != nil {
@@ -95,6 +86,13 @@ func (s *Service) UpdateFood(ctx context.Context, in UpdateFoodInput) (catalog.F
 	if old.Version != in.ExpectedVersion {
 		return catalog.Food{}, store.ErrFoodConflict
 	}
+	provenance := catalog.Provenance{ModifiedBy: "user"}
+	if old.Provenance != nil {
+		provenance.ReferenceCatalog = old.Provenance.ReferenceCatalog
+		provenance.ReferenceSource = old.Provenance.ReferenceSource
+	}
+	f.Provenance = &provenance
+
 	f.ID, f.Version, f.CreatedAt = old.ID, old.Version+1, old.CreatedAt
 	f.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano)
 	return s.Store.UpdateFood(ctx, f, in.ExpectedVersion)
@@ -105,7 +103,7 @@ func (s *Service) FoodCatalog(ctx context.Context) (*catalog.Catalog, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.Catalog.WithFoods(extra)
+	return catalog.FromFoods(extra)
 }
 
 func (s *Service) SearchFoods(ctx context.Context, query string, limit int) (catalog.SearchResult, error) {

@@ -40,7 +40,11 @@ func TestCustomFoodLifecycleAndMealHistory(t *testing.T) {
 	if _, err := s.CreateFood(ctx, in2); err != nil {
 		t.Fatal(err)
 	}
-	base, _ := s.Catalog.Search("banana", 50)
+	bundled, err := catalog.New("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, _ := bundled.Search("banana", 50)
 	merged, err := s.SearchFoods(ctx, "banana", 1)
 	if err != nil || merged.Matches != base.Matches+1 || !merged.RefineQuery || len(merged.Foods) != 1 {
 		t.Fatalf("merged search: %+v %v", merged, err)
@@ -95,7 +99,6 @@ func TestCustomFoodLifecycleAndMealHistory(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 	s.Store = db
-	s.Catalog, _ = catalog.New("")
 	found, err := s.SearchFoods(ctx, food.ID, 20)
 	if err != nil || len(found.Foods) != 1 || found.Foods[0].Name != corrected.Name {
 		t.Fatalf("reopen: %+v %v", found, err)
@@ -131,8 +134,8 @@ func TestFoodValidation(t *testing.T) {
 	if _, err := s.CreateFood(ctx, CreateFoodInput{Food: foodInput(400)}); err == nil {
 		t.Fatal("empty key accepted")
 	}
-	if _, err := s.UpdateFood(ctx, UpdateFoodInput{ID: "taco:1", ExpectedVersion: 1, Food: foodInput(400)}); err == nil {
-		t.Fatal("TACO update accepted")
+	if _, err := s.UpdateFood(ctx, UpdateFoodInput{ID: "taco:1", ExpectedVersion: 1, Food: foodInput(400)}); err != nil {
+		t.Fatalf("stored reference correction failed: %v", err)
 	}
 	if _, err := s.UpdateFood(ctx, UpdateFoodInput{ID: "custom:missing", ExpectedVersion: 1, Food: foodInput(400)}); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("missing: %v", err)

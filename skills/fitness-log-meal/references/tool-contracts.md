@@ -35,6 +35,17 @@ Na busca, `nutrition_basis` é autoritativa quando presente; senão use `per_100
 `complete=false` não impede consumo quando calorias estão presentes; indica que
 um ou mais nutrientes opcionais estão desconhecidos.
 
+## Correção da tabela nutricional
+
+`diet_update_food` recebe `id`, `expected_version` e o cadastro completo em
+`food`. Consulte a busca para obter a versão atual. Os IDs `taco:` pertencem à
+cópia daquele diário e também podem ser corrigidos quando o usuário pedir.
+A resposta distingue a referência inicial em `provenance.reference_catalog` e
+`reference_source` da correção em `provenance.modified_by=user`.
+Não apresente a correção como um novo valor publicado pela TACO.
+A alteração vale para novos cálculos; refeições antigas preservam seus valores
+até uma substituição explícita de `items` por `diet_update_meal`.
+
 ## Consumo
 
 `diet_record_meal` recebe `idempotency_key`, `occurred_at`, `label` e `notes`
