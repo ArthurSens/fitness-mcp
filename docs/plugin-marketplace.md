@@ -15,9 +15,8 @@ ChatGPT → plugin Meu Fitness
 - `plugin.json`: pacote `fitness-mcp`, apresentado como Meu Fitness.
 - `.app.json`: referência ao app `asdk_app_6b15cad117cc8191a0daf9b045bfac39`,
   copiada da exportação existente. Não contém tokens nem recria a conexão.
-- `.agents/plugins/marketplace.json`: catálogo `arthursens-fitness`, com
-  `pluginId` apontando ao pacote Git-managed já importado
-  (`Plugin_f06bfe71bd748191b770b125640847e9`).
+- `.agents/plugins/marketplace.json`: catálogo `arthursens-fitness`, com origem
+  local `./`, sem `pluginId` de um pacote específico do workspace.
 - `skills/fitness-log-meal/SKILL.md`: registro/correção/exclusão/repetição de refeições,
   cadastro por rótulo ou fonte e resumo visual com Garmin.
 - `skills/fitness-recommend-recipes/SKILL.md`: sugestões para comer agora com leitura
@@ -36,9 +35,12 @@ automaticamente a conexão como um plugin, mas não é um pacote editável. A
 tentativa documentada de migrá-la usando `pluginId` foi recusada pelo importador
 com “The requested existing plugin was not found”. O pacote GitHub reutiliza
 exatamente o mesmo app; não recria nem substitui a conexão, autenticação ou túnel.
-Os dois links de plugin são diferentes. A página antiga pode continuar mostrando
-somente o app; use [Meu Fitness com skills](https://chatgpt.com/plugins/Plugin_f06bfe71bd748191b770b125640847e9)
-para o pacote completo. Não exclua nem desconecte o app original.
+O pacote GitHub anterior foi excluído da conta. Seu `pluginId` foi removido do
+catálogo para que a sincronização possa criar um novo pacote a partir da origem,
+sem tentar atualizar o plugin excluído. Depois de publicar esta correção na
+`main`, execute **Sincronizar agora**, confira o novo pacote **Meu Fitness** em
+**Admin → Plugins** e instale-o. O novo pacote terá outra identidade; use a URL
+gerada pela importação. Não exclua nem desconecte o app original.
 
 Em 06/12/2026, a sincronização da versão 1.0.1 foi concluída com um pacote
 atualizado e zero falhas. O pacote foi instalado no ChatGPT; sua página mostrou

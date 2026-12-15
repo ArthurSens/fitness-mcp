@@ -239,7 +239,8 @@ incluindo renovação de tokens e progresso de escritas, entre processos deste s
 
 ### Conectar à OpenAI por túnel privado
 
-O pacote [Meu Fitness com skills](https://chatgpt.com/plugins/Plugin_f06bfe71bd748191b770b125640847e9)
+O pacote Meu Fitness com skills, disponível em **Admin → Plugins** após a
+[sincronização do marketplace](docs/plugin-marketplace.md),
 é atualizado pelo GitHub e reutiliza o aplicativo Meu Fitness existente,
 conectado por túnel à variante Docker `tunnel`. O serviço é iniciado com
 `bash scripts/tunnel.sh up --build -d`, tem reinício automático e diagnóstico

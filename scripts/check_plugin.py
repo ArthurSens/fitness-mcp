@@ -10,7 +10,6 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 APP_ID = "asdk_app_6b15cad117cc8191a0daf9b045bfac39"
 APP_KEY = "dev-6b15cad117cc8191a0daf9b045bfac39"
-PLUGIN_ID = "Plugin_f06bfe71bd748191b770b125640847e9"
 PACKAGE_NAME = "fitness-mcp"
 
 
@@ -41,7 +40,8 @@ def check():
         require(path.is_relative_to(ROOT), "source outside marketplace")
         package = json.loads((path / "plugin.json").read_text())
         require(package["name"] == entry["name"], "marketplace/plugin identity mismatch")
-        require(entry["pluginId"] == PLUGIN_ID, "marketplace must target existing Git-managed package")
+        require("pluginId" not in entry,
+                "omit pluginId: the previous workspace plugin was deleted; import by source")
         require(entry["policy"]["installation"] == "AVAILABLE", "install policy")
         require(entry["policy"]["authentication"] == "ON_INSTALL", "auth policy")
         require(entry["category"] == interface["category"], "category mismatch")
