@@ -59,9 +59,27 @@ class ChartDataTests(unittest.TestCase):
         summary = {"totals": payload["totals"], "garmin": payload["garmin"],
                    "meal": payload["recipes"][0]["calculation"]}
         bars = charts._shared.prepare(summary)[-1]
-        self.assertEqual([b["total"] for b in bars], [70, 140, 12, 28, 18])
-        self.assertTrue(bars[2]["split"])
-        self.assertFalse(bars[3]["split"])
+        self.assertEqual([b["total"] for b in bars], [70, 140, 40, 18])
+        self.assertEqual(bars[2]["label"], "Lipídios")
+        self.assertTrue(bars[2]["components"][0]["split"])
+        self.assertFalse(bars[2]["components"][1]["split"])
+        lipid_projection = charts._shared.nutrient_groups(after)[2]
+        self.assertEqual(lipid_projection["total"], 45)
+        self.assertTrue(lipid_projection["partial"])
+
+    def test_grouped_lipids_preserve_unknown_zero_and_partial_sums(self):
+        for saturated, unsaturated, expected, partial in (
+            (40, 60, 100, False), (0, 0, 0, False),
+            (None, 28, 28, True), (0, None, 0, True), (None, None, None, True),
+        ):
+            values = {"saturated_fat_g": saturated, "unsaturated_fat_g": unsaturated}
+            group = charts._shared.nutrient_groups(values)[2]
+            self.assertEqual(group["total"], expected)
+            self.assertEqual(group["partial"], partial)
+            self.assertEqual([c["total"] for c in group["components"]], [saturated, unsaturated])
+        values = {"saturated_fat_g": 12, "unsaturated_fat_g": 28,
+                  "partial_nutrients": ["unsaturated_fat_g"]}
+        self.assertTrue(charts._shared.nutrient_groups(values)[2]["partial"])
 
     def test_display_manifest_embeds_every_existing_chart(self):
         with tempfile.TemporaryDirectory() as directory:

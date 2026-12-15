@@ -23,9 +23,39 @@ MACRO_COLORS = {
     "protein_g": "#fc426a",
     "carbohydrates_g": "#428cfc",
     "saturated_fat_g": "#fcc442",
-    "unsaturated_fat_g": "#b58af2",
+    "unsaturated_fat_g": "#f5da83",
     "fiber_g": "#42fc64",
 }
+
+
+DISPLAY_GROUPS = [
+    ("Proteínas", ("protein_g",)), ("Carboidratos", ("carbohydrates_g",)),
+    ("Lipídios", ("saturated_fat_g", "unsaturated_fat_g")), ("Fibras", ("fiber_g",)),
+]
+
+
+def grouped_bars(bars):
+    by_field = {bar["field"]: bar for bar in bars}
+    rows = []
+    for label, fields in DISPLAY_GROUPS:
+        components = [by_field[field] for field in fields]
+        known = [c["total"] for c in components if c["total"] is not None]
+        rows.append({"label": label, "total": sum(known) if known else None,
+                     "partial": any(c["partial"] for c in components),
+                     "split": any(c["split"] for c in components), "components": components})
+    return rows
+
+
+def nutrient_groups(data):
+    return grouped_bars([{"field": field, "total": data.get(field), "split": False,
+                          "partial": data.get(field) is None or field in data.get("partial_nutrients", [])}
+                         for field, _ in FIELDS])
+
+
+def lipid_legend():
+    from matplotlib.patches import Patch
+    return [Patch(facecolor=MACRO_COLORS[field], label=label)
+            for field, label in FIELDS if field in ("saturated_fat_g", "unsaturated_fat_g")]
 
 
 def number(value):
@@ -63,9 +93,9 @@ def prepare(payload):
         split = meal is not None and not partial and field not in meal_partial and current is not None
         if split and current > total + 1e-8:
             raise ValueError(f"Refeição supera o total do dia: {field}")
-        bars.append({"label": label, "total": total, "current": current,
+        bars.append({"field": field, "label": label, "total": total, "current": current,
                      "partial": partial, "split": split})
-    return date, day["calories_kcal"], spent, garmin, bars
+    return date, day["calories_kcal"], spent, garmin, grouped_bars(bars)
 
 
 def render(payload, destination):
@@ -77,7 +107,7 @@ def render(payload, destination):
 
     fig, (energy, macros) = plt.subplots(2, 1, figsize=(9, 6.4),
                                          gridspec_kw={"height_ratios": [1, 1.65]})
-    fig.subplots_adjust(left=.18, right=.81, top=.86, bottom=.21, hspace=1.05)
+    fig.subplots_adjust(left=.18, right=.81, top=.86, bottom=.25, hspace=1.05)
     primary = "#417CB5"
     fig.suptitle(f"Resumo de {date}", x=.18, ha="left", weight="medium")
     values = [consumed] + ([] if spent is None else [spent])
@@ -95,29 +125,39 @@ def render(payload, destination):
     maximum = max([b["total"] or 0 for b in bars] + [1])
     macros.set_xlim(0, maximum * 1.12)
     has_split = any(b["split"] for b in bars)
-    for i, (bar, (field, _)) in enumerate(zip(bars, FIELDS)):
-        color = MACRO_COLORS[field]
+    for i, bar in enumerate(bars):
         total = bar["total"]
         if total is None:
             macros.text(0, i, "Não informado", va="center")
             continue
-        if bar["split"]:
-            other = max(0, total - bar["current"])
-            macros.barh(i, other, height=.5, color=color, alpha=.3)
-            macros.barh(i, bar["current"], left=other, height=.5, color=color, edgecolor="#333333", linewidth=.8)
-        else:
-            macros.barh(i, total, height=.5, color=color, hatch="//" if bar["partial"] else None)
+        left = 0
+        for component in bar["components"]:
+            value = component["total"]
+            if value is None:
+                continue
+            color = MACRO_COLORS[component["field"]]
+            if component["split"]:
+                other = max(0, value - component["current"])
+                macros.barh(i, other, left=left, height=.5, color=color, alpha=.3)
+                macros.barh(i, component["current"], left=left+other, height=.5,
+                            color=color, edgecolor="#333333", linewidth=.8)
+            else:
+                macros.barh(i, value, left=left, height=.5, color=color,
+                            hatch="//" if component["partial"] else None)
+            left += value
         suffix = " · parcial" if bar["partial"] else ""
         macros.text(total + maximum * .02, i, f"{fmt(total)} g{suffix}", va="center", clip_on=False)
     macros.set_yticks(range(len(bars)), [b["label"] for b in bars])
     macros.invert_yaxis()
     macros.set_xlabel("g")
     macros.set_title("Macros e fibras registrados no dia", loc="left", pad=12)
+    handles = lipid_legend()
     if has_split:
         from matplotlib.patches import Patch
-        macros.legend(handles=[Patch(facecolor="#808080", alpha=.3, label="Outras refeições do dia"),
-                               Patch(facecolor="#808080", edgecolor="#333333", linewidth=.8, label="Nesta refeição")],
-                      loc="upper left", bbox_to_anchor=(0, -.3), frameon=False, ncol=2)
+        handles += [Patch(facecolor="#808080", alpha=.3, label="Outras refeições do dia"),
+                    Patch(facecolor="#808080", edgecolor="#333333", linewidth=.8, label="Nesta refeição")]
+    macros.legend(handles=handles, loc="upper left", bbox_to_anchor=(0, -.2),
+                  frameon=False, ncol=2, fontsize=8)
     for axis in (energy, macros):
         for side in ("top", "right", "left"):
             axis.spines[side].set_visible(False)

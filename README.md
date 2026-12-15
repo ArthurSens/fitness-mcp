@@ -311,7 +311,8 @@ quatro deles quando disponíveis; B12 exige outra fonte identificada no cadastro
 `saturated_fat_g` e `unsaturated_fat_g` informam lipídios saturados e insaturados
 em gramas, com valores opcionais e totais parciais. Na TACO, insaturados são a
 soma de mono e poli-insaturados conhecidos da mesma linha. As calorias vêm da
-fonte nutricional. Tabelas e gráficos mostram as duas classes separadamente;
+fonte nutricional. As tabelas detalham as classes; gráficos usam uma barra “Lipídios”
+com segmentos em dois tons próximos de amarelo;
 critérios de sugestões continuam os mesmos.
 
 O inventário guarda presença e validade opcional por alimento, incluindo sobras,

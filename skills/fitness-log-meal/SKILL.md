@@ -92,9 +92,13 @@ use o retorno como fonte dos números apresentados.
 
 ## Resposta após sucesso
 
-Apresente **Lipídios saturados** e **Lipídios insaturados** em colunas e séries
-separadas, usando `saturated_fat_g` e `unsaturated_fat_g`. Preserve valores
-independentes e identifique ausentes/parciais. Calorias vêm das ferramentas.
+Mantenha **Lipídios saturados** e **Lipídios insaturados** nas colunas da tabela,
+usando `saturated_fat_g` e `unsaturated_fat_g`. Nos gráficos, agrupe ambos em
+**uma única barra “Lipídios”**, empilhando as classes em dois tons próximos de
+amarelo. O comprimento mostra a soma das contribuições conhecidas; as cores
+mostram a composição. Se alguma classe estiver ausente/parcial, marque a soma
+como parcial e não apresente uma proporção completa. Calorias vêm das ferramentas.
+A soma é de apresentação, sem acrescentar um campo nutricional ao servidor.
 
 1. Confirme brevemente a operação e a data/hora. Apresente uma tabela, nesta ordem:
    **Alimento | Quantidade | kcal | Proteínas (g) | Carboidratos (g) | Lipídios saturados (g) | Lipídios insaturados (g) | Fibras (g)**,
@@ -132,11 +136,11 @@ Combine a tabela com dois gráficos de barras, textos breves e valores diretos:
   sem classificar déficit/superávit como bom ou ruim.
 - **Macros e fibras do dia:** uma barra horizontal empilhada para cada nutriente,
   em gramas, separando **Outras refeições do dia** e **Nesta refeição**. Mostre o total
-  de cada nutriente. Não misture kcal e gramas na mesma escala, não invente metas.
+  de cada nutriente; lipídios têm uma única barra com dois segmentos de cor. Não misture kcal e gramas na mesma escala, não invente metas.
   Em exclusões, mostre só totais atualizados, sem destacar a refeição removida.
 
 Cores fixas em todos os gráficos de nutrientes, inclusive gráficos nativos: **Proteína
-`#fc426a`**, **Carboidrato `#428cfc`**, **Lipídios saturados `#fcc442`**, **Lipídios insaturados `#b58af2`** e **Fibras `#42fc64`**. Em
+`#fc426a`**, **Carboidrato `#428cfc`**, **Lipídios saturados `#fcc442`**, **Lipídios insaturados `#f5da83`** e **Fibras `#42fc64`**. Em
 barras empilhadas, use a cor do nutriente nas duas parcelas: opacidade de 30% para o
 restante já registrado e cor sólida com contorno para a refeição ou receita em destaque.
 Preserve hachuras para dados parciais.

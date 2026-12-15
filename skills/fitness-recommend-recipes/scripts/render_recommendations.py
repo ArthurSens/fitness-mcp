@@ -171,10 +171,17 @@ def draw_pie(axis, day):
     else:
         message = "Dados incompletos\nProporções indisponíveis" if not complete else "Nenhum nutriente\nregistrado"
         axis.text(-.65, 0, message, ha="center", va="center", fontsize=11, color="#65717E")
-    for i, (field, label) in enumerate(FIELDS):
-        y = .8 - i * .38
-        axis.text(.55, y, label, color=MACRO_COLORS[field], fontsize=10, weight="bold")
-        axis.text(.55, y-.16, value_label(day, field), fontsize=11)
+    for i, group in enumerate(_shared.nutrient_groups(day)):
+        y = .7 - i * .48
+        color = MACRO_COLORS[group["components"][0]["field"]]
+        axis.text(.55, y, group["label"], color=color, fontsize=10, weight="bold")
+        value = group["total"]
+        label = "Não informado" if value is None else f"{fmt(value)} g" + (" · parcial" if group["partial"] else "")
+        axis.text(.55, y-.16, label, fontsize=11)
+        if len(group["components"]) > 1:
+            parts = ["Sat.: " + value_label(day, "saturated_fat_g"),
+                     "Insat.: " + value_label(day, "unsaturated_fat_g")]
+            axis.text(.55, y-.31, " / ".join(parts), fontsize=7, color="#65717E")
     axis.set_xlim(-1.8, 2.5)
     axis.set_ylim(-1.15, 1.2)
     axis.set_aspect("equal")
@@ -182,25 +189,34 @@ def draw_pie(axis, day):
 
 
 def draw_macros(axis, day, recipe, maximum):
-    for i, (field, _) in enumerate(FIELDS):
-        a, b = day.get(field), recipe["nutrients"].get(field)
-        total = recipe["after"].get(field)
-        partial = field in recipe["after"]["partial_nutrients"]
-        if a is not None:
-            axis.barh(i, a, height=.5, color=MACRO_COLORS[field], alpha=.3, hatch="//" if field in day.get("partial_nutrients", []) else None)
-        if b is not None:
-            axis.barh(i, b, left=a if a is not None else 0, height=.5, color=MACRO_COLORS[field],
-                      edgecolor="#333333", linewidth=.8,
-                      hatch="//" if field in recipe["nutrients"].get("partial_nutrients", []) else None)
-        axis.text((total if total is not None else 0) + max(maximum, 1) * .02, i,
-                  value_label(recipe["after"], field), va="center", fontsize=10)
-        if partial and a is None and b is not None:
-            axis.text(0, i+.32, "Base diária não informada", va="top", fontsize=8, color="#65717E")
-        elif partial and a is not None and b is None:
-            axis.text(0, i+.32, "Receita: nutriente não informado", va="top", fontsize=8, color="#65717E")
-    axis.set_yticks(range(len(FIELDS)), [label for _, label in FIELDS])
+    groups = _shared.nutrient_groups(recipe["after"])
+    for i, group in enumerate(groups):
+        left = 0
+        missing_day, missing_recipe = False, False
+        for component in group["components"]:
+            field = component["field"]
+            a, b = day.get(field), recipe["nutrients"].get(field)
+            color = MACRO_COLORS[field]
+            if a is not None:
+                axis.barh(i, a, left=left, height=.5, color=color, alpha=.3,
+                          hatch="//" if field in day.get("partial_nutrients", []) else None)
+                left += a
+            if b is not None:
+                axis.barh(i, b, left=left, height=.5, color=color, edgecolor="#333333", linewidth=.8,
+                          hatch="//" if field in recipe["nutrients"].get("partial_nutrients", []) else None)
+                left += b
+            missing_day |= a is None and b is not None
+            missing_recipe |= a is not None and b is None
+        total = group["total"]
+        label = "Não informado" if total is None else f"{fmt(total)} g" + (" · parcial" if group["partial"] else "")
+        axis.text((total or 0) + max(maximum, 1) * .02, i, label, va="center", fontsize=10)
+        if missing_day or missing_recipe:
+            message = "Dados incompletos: " + ", ".join(name for name, missing in
+                        (("dia", missing_day), ("receita", missing_recipe)) if missing)
+            axis.text(0, i+.32, message, va="top", fontsize=8, color="#65717E")
+    axis.set_yticks(range(len(groups)), [group["label"] for group in groups])
     axis.set_title("Nutrientes do dia com esta receita", loc="left", weight="bold", pad=14)
-    axis.set_ylim(-.6, len(FIELDS)-.4)
+    axis.set_ylim(-.6, len(groups)-.4)
     axis_style(axis, "g", maximum)
 
 
@@ -217,7 +233,8 @@ def render(payload, destination):
     kcal_max = max([day.get("calories_kcal") or 0, garmin.get("calories_kcal") or 0,
                     garmin.get("projected_calories_kcal") or 0] +
                    [r["after"]["calories_kcal"] for r in recipes] + [1])
-    grams_max = max([r["after"].get(f) or 0 for r in recipes for f, _ in FIELDS] + [1])
+    grams_max = max([group["total"] or 0 for r in recipes
+                     for group in _shared.nutrient_groups(r["after"])] + [1])
     paths = []
 
     def figure(title):
@@ -244,9 +261,8 @@ def render(payload, destination):
         draw_energy(energy, day, garmin, kcal_max, recipe)
         draw_macros(macros, day, recipe, grams_max)
         fig.legend(handles=[Patch(facecolor="#808080", alpha=.3, label="Já registrado no dia"),
-                            Patch(facecolor="#808080", edgecolor="#333333", linewidth=.8, label="Esta receita")],
-                   title="Nutrientes · cor por nutriente",
-                   loc="lower left", bbox_to_anchor=(.28, .11), frameon=False, ncol=2)
+                            Patch(facecolor="#808080", edgecolor="#333333", linewidth=.8, label="Esta receita")] + _shared.lipid_legend(),
+                   loc="lower left", bbox_to_anchor=(.28, .09), frameon=False, ncol=2)
         fig.text(.05, .065, "Simulação independente: consumo registrado + uma porção desta opção. Outras opções não são somadas.", fontsize=9)
         fig.text(.05, .03, "Nenhum consumo foi registrado. Valores parciais somam apenas contribuições conhecidas.", fontsize=9, color="#65717E")
         paths.append(destination / f"recipe-{index}.png")

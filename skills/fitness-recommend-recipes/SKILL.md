@@ -143,16 +143,21 @@ cálculo por ingrediente. Não peça comida pelo usuário.
 
 ## Apresentar
 
-Apresente **Lipídios saturados** e **Lipídios insaturados** em colunas e séries
-separadas, usando `saturated_fat_g` e `unsaturated_fat_g`. Preserve valores
-independentes e identifique ausentes/parciais. Calorias vêm das ferramentas.
+Mantenha **Lipídios saturados** e **Lipídios insaturados** nas colunas da tabela,
+usando `saturated_fat_g` e `unsaturated_fat_g`. Nos gráficos, agrupe ambos em
+**uma única barra “Lipídios”**, empilhando as classes em dois tons próximos de
+amarelo. O comprimento mostra a soma das contribuições conhecidas; as cores
+mostram a composição. Se alguma classe estiver ausente/parcial, marque a soma
+como parcial e não apresente uma proporção completa. Calorias vêm das ferramentas.
+A soma é de apresentação, sem acrescentar um campo nutricional ao servidor.
 
 Antes das opções, mostre uma vez o contexto do dia: consumo registrado com calorias,
 proteínas, carboidratos, lipídios saturados, insaturados e fibras do dia, gasto acumulado Garmin e projeção
 separada. Use **barras para calorias** (ingestão registrada, gasto acumulado e gasto
 projetado identificado como estimativa) e **pizza para nutrientes**. Identifique a
-base da pizza: proporção em gramas entre proteínas, carboidratos, lipídios saturados e insaturados, sem
-apresentá-la como distribuição calórica. Mostre fibras em gramas ao lado da pizza,
+base da pizza: proporção em gramas entre proteínas, carboidratos e lipídios, com
+saturados e insaturados em setores adjacentes nos dois tons de amarelo e uma
+única entrada “Lipídios” com o detalhamento das classes. Não a apresente como distribuição calórica. Mostre fibras em gramas ao lado da pizza,
 sem somá-las novamente aos carboidratos. Exiba os valores de todos os campos;
 identifique nutrientes desconhecidos como **não informado** e totais incompletos
 como **parciais**. Com nutrientes incompletos ou soma zero, preserve seus valores
@@ -180,7 +185,7 @@ No delivery, adapte o detalhamento ao que está efetivamente disponível.
 
 Mostre, para **cada receita**, barras empilhadas com **Já registrado no dia** e
 **Esta receita**, totalizando o consumo diário simulado. Use um painel de calorias
-em **kcal** e outro de proteínas, carboidratos, lipídios saturados, insaturados e fibras em **g**; não
+em **kcal** e outro de proteínas, carboidratos, lipídios agrupados e fibras em **g**; não
 misture kcal e gramas no mesmo eixo. Inclua valores e legenda. Use as mesmas cores
 e escalas entre as opções para permitir comparação.
 
@@ -192,7 +197,7 @@ como parciais, sem afirmar um total diário completo. Sem cálculo defensável d
 prato de delivery, explique que sua simulação depende de composição e porção.
 
 Cores fixas em todos os gráficos de nutrientes, inclusive gráficos nativos: **Proteína
-`#fc426a`**, **Carboidrato `#428cfc`**, **Lipídios saturados `#fcc442`**, **Lipídios insaturados `#b58af2`** e **Fibras `#42fc64`**. Em
+`#fc426a`**, **Carboidrato `#428cfc`**, **Lipídios saturados `#fcc442`**, **Lipídios insaturados `#f5da83`** e **Fibras `#42fc64`**. Em
 barras empilhadas, use a cor do nutriente nas duas parcelas: opacidade de 30% para o
 restante já registrado e cor sólida com contorno para a refeição ou receita em destaque.
 Preserve hachuras para dados parciais.
