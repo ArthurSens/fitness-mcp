@@ -42,14 +42,14 @@ func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Tools) != 30 {
+	if len(list.Tools) != 32 {
 		t.Fatalf("tools %d", len(list.Tools))
 	}
 	for _, tool := range list.Tools {
 		if tool.Name != "connection_status" && !strings.HasPrefix(tool.Name, "diet_") && !strings.HasPrefix(tool.Name, "garmin_") {
 			t.Fatalf("unexpected tool prefix: %s", tool.Name)
 		}
-		if tool.Name == "diet_calculate_nutrients" || tool.Name == "diet_list_inventory" || tool.Name == "diet_list_kitchen_equipment" {
+		if tool.Name == "diet_get_goals" || tool.Name == "diet_calculate_nutrients" || tool.Name == "diet_list_inventory" || tool.Name == "diet_list_kitchen_equipment" {
 			if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
 				t.Fatalf("missing read-only hint: %s", tool.Name)
 			}

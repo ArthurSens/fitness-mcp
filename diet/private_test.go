@@ -77,7 +77,7 @@ func TestPrivateCatalogIsolationSnapshotsAndRestore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Tools) != 13 {
+	if len(list.Tools) != 15 {
 		t.Fatalf("tool count %d", len(list.Tools))
 	}
 	for _, tool := range list.Tools {

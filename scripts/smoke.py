@@ -52,7 +52,7 @@ def main():
             p.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
             p.stdin.flush()
             tools = call("tools/list", {})["tools"]
-            assert len(tools) == 30, len(tools)
+            assert len(tools) == 32, len(tools)
             status = tool("connection_status", {})
             assert status["diet"]["database_ready"]
             assert not status["garmin"]["session_present"]
@@ -87,7 +87,7 @@ def main():
             tool("diet_update_inventory", {"idempotency_key": "stock-remove", "action": "remove", "name": "Banana prata"})
             tool("diet_update_inventory", {"idempotency_key": "stock-add", "action": "add", "name": "Banana prata"})
             assert tool("diet_list_inventory", {})["items"] == []
-            print("OK: stdio MCP, 30 tools, food/equipment inventories, read-only calculation, diet write/read and exercise catalog; no Garmin account used")
+            print("OK: stdio MCP, 32 tools, food/equipment inventories, read-only calculation, diet write/read and exercise catalog; no Garmin account used")
         finally:
             p.stdin.close()
             try:

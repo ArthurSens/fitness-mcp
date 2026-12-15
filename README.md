@@ -51,7 +51,7 @@ Variáveis já exportadas têm prioridade. O exemplo `.env.example` não deve su
 ## Biblioteca Go de alimentação
 
 Outros módulos Go podem importar `github.com/ArthurSens/fitness-mcp/diet`.
-O comando local também usa esse pacote; regras, armazenamento e os 13 handlers
+O comando local também usa esse pacote; regras, armazenamento e os 15 handlers
 `diet_` continuam sendo a mesma implementação.
 
 ```go
@@ -257,6 +257,7 @@ Veja [configuração, autenticação Garmin no container e teste no ChatGPT](doc
 | `diet_update_inventory` | Marca presença (`add`) ou ausência (`remove`) por nome, com chave idempotente |
 | `diet_list_kitchen_equipment` | Lista utensílios e eletrodomésticos disponíveis em uma cozinha, com descrição opcional e paginação |
 | `diet_update_kitchen_equipment` | Cadastra, descreve ou remove disponibilidade por declaração explícita, com chave idempotente |
+| `diet_get_goals` / `diet_update_goals` | Consulta e define metas opcionais fixas ou por kg, com vigência e histórico |
 | `diet_calculate_nutrients` | Calcula ingredientes e total sem registrar refeição ou alterar inventário |
 | `diet_search_foods` | Busca TACO, catálogo adicional e alimentos cadastrados |
 | `diet_create_food` / `diet_update_food` | Cadastro/correção por base nutricional em g ou ml |
@@ -388,7 +389,7 @@ conforme a [integração oficial](https://github.com/golangci/golangci-lint-acti
 Os testes usam SQLite temporário, SDK MCP real e HTTP simulado. Cobrem refeições,
 cadastros, criação e abertura do banco, concorrência, paginação, falhas parciais,
 isolamento entre módulos, replay após reinício, escritas incertas e bytes/CRC do FIT.
-O smoke test inicia o binário por stdio com diretório temporário, descobre as 30
+O smoke test inicia o binário por stdio com diretório temporário, descobre as 32
 ferramentas, verifica inventários de alimentos e utensílios, calcula uma sugestão sem consumo e registra uma
 refeição sintética sem conta Garmin.
 
@@ -398,3 +399,45 @@ verificação estão em [tunnel.md](docs/tunnel.md). Escritas de treinos/medidas
 ao relógio ainda precisam de validação real. Testes simulados não comprovam essas operações.
 
 Veja [origem do código e atribuições](docs/provenance.md).
+
+## Metas nutricionais
+
+`diet_get_goals` consulta o conjunto vigente em `date` (hoje no fuso configurado
+quando omitida). `diet_update_goals` salva um conjunto completo com
+`idempotency_key`, `expected_version`, `effective_from`, `goals` e `source` opcional.
+Cada nutriente é opcional; omiti-lo no novo conjunto remove sua meta. `{}` encerra
+todas na vigência informada. Não há ferramenta de progresso.
+
+Exemplo estrutural sintético de `goals`:
+
+```json
+{
+  "protein_g": {"basis": "per_kg", "value": 1.5, "criterion": "target"},
+  "calcium_mg": {"basis": "daily", "value": 800, "criterion": "minimum"}
+}
+```
+
+São aceitos todos os nutrientes do diário. `daily` usa a unidade da chave por dia;
+`per_kg` usa essa unidade por kg por dia. `criterion` aceita `target`, `minimum`,
+`maximum` ou `range` (value inferior e max_value superior). Valores devem ser
+finitos e não negativos. Metas de lipídios não criam metas para suas frações.
+
+Bancos privados válidos no schema 2 recebem uma migração aditiva e transacional
+para schema 3, com histórico de conjuntos, sem alterar catálogo ou refeições. Cada conjunto vale até a
+próxima data de vigência; mesma data usa a revisão mais recente. `version` é a
+revisão global para controle de concorrência; `plan_version` identifica o conjunto
+vigente na data consultada. Replay devolve a resposta original sem reaplicar ações.
+Uma consulta sem metas retorna objeto vazio, diferente de falha de consulta.
+
+O módulo diet salva fórmulas e não depende de Garmin. As skills consultam
+`garmin_get_body_measurements`, selecionam a pesagem mais recente até o dia
+avaliado, convertem a unidade e mostram peso/data/origem do cálculo. Sem peso,
+fórmulas continuam disponíveis mas seus valores diários ficam indisponíveis.
+Macros e fibras continuam nos gráficos; micronutrientes aparecem quando têm metas.
+Receitas priorizam metas existentes; sem metas, usam o gasto Garmin disponível.
+As novas ferramentas são incluídas por `diet.Diary.RegisterTools` (15 tools).
+Fitness Cloud e sua lista de permissões não são alterados nesta entrega.
+
+Metas `fat_g` referem-se à soma de saturados e insaturados usada na apresentação
+atual. Essa chave existe somente nas metas; não reintroduz um total no catálogo.
+Se uma classe estiver ausente ou parcial, a comparação com lipídios também é parcial.

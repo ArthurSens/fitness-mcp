@@ -8,6 +8,7 @@ Input: {"date": "YYYY-MM-DD", "totals": <diet totals or null>,
                    "projection_basis": "...", "consulted_at": "...",
                    "last_sync_at": <string or null>},
         "recipes": [{"name": "...", "calculation": <diet_calculate_nutrients result>}]}
+Optional goals and weight follow fitness-log-meal/references/goals.md.
 Output: day.png and recipe-1.png, recipe-2.png, ... plus charts.md containing
 inline image Markdown. The CLI prints that Markdown, ready for the final response.
 Each recipe is an independent addition to the SAME recorded day, never cumulative.
@@ -39,21 +40,24 @@ BASE, RECIPE, REFERENCE = "#B8C7D3", "#137C83", "#7B8795"
 PIE_COLORS = [MACRO_COLORS[field] for field, _ in FIELDS[:4]]
 
 
-def nutrients(raw):
+def nutrients(raw, extra=()):
     if raw is None:
-        return {field: None for field, _ in ALL_FIELDS}
+        return {field: None for field, _ in ALL_FIELDS + list(extra)}
+    if "fat_g" in dict(extra):
+        raw = _shared.goal_nutrients(raw)
     out = {}
-    for field, _ in ALL_FIELDS:
+    for field, _ in ALL_FIELDS + list(extra):
         value = raw.get(field)
         if value is not None and not number(value):
             raise ValueError(f"Nutriente inválido: {field}")
         out[field] = value
     partial = raw.get("partial_nutrients", [])
     if not isinstance(partial, list) or any(
-            not isinstance(field, str) or field not in SUPPORTED_PARTIAL_FIELDS for field in partial):
+            not isinstance(field, str) or field not in SUPPORTED_PARTIAL_FIELDS | {"fat_g"} for field in partial):
         raise ValueError("partial_nutrients inválido")
-    # Validate micronutrient markers but retain only displayed nutrient fields.
-    out["partial_nutrients"] = [field for field in partial if field in dict(FIELDS)]
+    # The server also reports micronutrients. Validate their markers but retain
+    # only displayed fields, including nutrients with active goals.
+    out["partial_nutrients"] = [field for field in partial if field in dict(FIELDS + list(extra))]
     return out
 
 
@@ -61,7 +65,7 @@ def combine(day, recipe):
     """Sum known contributions, explicitly preserving incomplete or unknown totals."""
     out = {}
     partial = []
-    for field, _ in ALL_FIELDS:
+    for field in day.keys() - {"partial_nutrients"}:
         a, b = day.get(field), recipe.get(field)
         out[field] = None if a is None and b is None else sum(v for v in (a, b) if v is not None)
         if a is None or b is None or field in day.get("partial_nutrients", []) or field in recipe.get("partial_nutrients", []):
@@ -74,13 +78,15 @@ def prepare(payload):
     date = payload["date"]
     if calendar_date.fromisoformat(date).isoformat() != date:
         raise ValueError("date deve ser YYYY-MM-DD")
+    goals = _shared.resolve_goals(payload, date)
+    extra = [(g["field"], _shared.GOAL_FIELDS[g["field"]][0]) for g in goals if g["field"] not in dict(ALL_FIELDS)]
     totals = payload.get("totals")
     if totals is not None:
         if totals["start_date"] != date or totals["end_date"] != date:
             raise ValueError("Totais devem representar a mesma data local")
-        day = nutrients(totals["nutrients"])
+        day = nutrients(totals["nutrients"], extra)
     else:
-        day = nutrients(None)
+        day = nutrients(None, extra)
     garmin = payload.get("garmin") or {}
     for field in ("calories_kcal", "projected_calories_kcal"):
         value = garmin.get(field)
@@ -97,7 +103,7 @@ def prepare(payload):
     for entry in payload.get("recipes", []):
         if not isinstance(entry["name"], str) or not entry["name"].strip():
             raise ValueError("Nome da receita obrigatório")
-        recipe = nutrients(entry["calculation"]["nutrients"])
+        recipe = nutrients(entry["calculation"]["nutrients"], extra)
         if recipe["calories_kcal"] is None:
             raise ValueError("Receita calculada deve informar calorias")
         recipes.append({"name": entry["name"], "nutrients": recipe,
@@ -227,6 +233,7 @@ def render(payload, destination):
     import matplotlib.pyplot as plt
     from matplotlib.patches import Patch
 
+    goals = _shared.resolve_goals(payload, date)
     destination = Path(destination)
     destination.mkdir(parents=True, exist_ok=True)
     # Keep identical scales across alternatives, so separate images remain comparable.
@@ -235,18 +242,20 @@ def render(payload, destination):
                    [r["after"]["calories_kcal"] for r in recipes] + [1])
     grams_max = max([group["total"] or 0 for r in recipes
                      for group in _shared.nutrient_groups(r["after"])] + [1])
+    goal_maxima = {g["field"]: max([day.get(g["field"]) or 0] + [r["after"].get(g["field"]) or 0 for r in recipes]) for g in goals}
     paths = []
 
     def figure(title):
-        fig, axes = plt.subplots(2, 1, figsize=(11, 8), gridspec_kw={"height_ratios": [1, 1.35]})
+        fig, axes = plt.subplots(2 + len(goals), 1, figsize=(11, 8 + 2.5 * len(goals)), gridspec_kw={"height_ratios": [1, 1.35] + [1] * len(goals)})
         fig.subplots_adjust(left=.29, right=.93, top=.86, bottom=.22, hspace=.72)
         fig.suptitle(title, x=.05, ha="left", fontsize=17, weight="bold")
         fig.text(.05, .9, f"{date} · somente consumo registrado", fontsize=10, color="#65717E")
-        return fig, axes
+        return fig, axes[:2], axes[2:]
 
-    fig, (energy, pie) = figure("Seu dia até agora")
+    fig, (energy, pie), goal_axes = figure("Seu dia até agora")
     draw_energy(energy, day, garmin, kcal_max)
     draw_pie(pie, day)
+    _shared.draw_goals(goal_axes, goals, day, maxima=goal_maxima)
     fig.text(.05, .16, "Pizza: proporção em gramas entre proteínas, carboidratos e lipídios saturados/insaturados; não é % das calorias.", fontsize=9)
     fig.text(.05, .13, "Fibras aparecem separadamente para não somá-las novamente aos carboidratos.", fontsize=9)
     basis = garmin.get("projection_basis") or "Projeção de gasto indisponível."
@@ -257,9 +266,10 @@ def render(payload, destination):
     plt.close(fig)
 
     for index, recipe in enumerate(recipes, 1):
-        fig, (energy, macros) = figure(textwrap.fill(f"Se escolher: {recipe['name']}", 65))
+        fig, (energy, macros), goal_axes = figure(textwrap.fill(f"Se escolher: {recipe['name']}", 65))
         draw_energy(energy, day, garmin, kcal_max, recipe)
         draw_macros(macros, day, recipe, grams_max)
+        _shared.draw_goals(goal_axes, goals, day, recipe["after"], goal_maxima)
         fig.legend(handles=[Patch(facecolor="#808080", alpha=.3, label="Já registrado no dia"),
                             Patch(facecolor="#808080", edgecolor="#333333", linewidth=.8, label="Esta receita")] + _shared.lipid_legend(),
                    loc="lower left", bbox_to_anchor=(.28, .09), frameon=False, ncol=2)

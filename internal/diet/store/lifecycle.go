@@ -13,7 +13,7 @@ import (
 	"github.com/ArthurSens/fitness-mcp/internal/diet/catalog"
 )
 
-const schemaVersion = 2
+const schemaVersion = 3
 
 func connect(ctx context.Context, path string, create bool) (*sql.DB, error) {
 	if path == "" || path == ":memory:" {
@@ -93,6 +93,9 @@ func OpenPrivate(ctx context.Context, path string) (*Store, error) {
 	if err = validatePrivate(ctx, db); err == nil {
 		err = configure(ctx, db)
 	}
+	if err == nil {
+		err = s.migrateGoals(ctx)
+	}
 	if err != nil {
 		_ = db.Close()
 		return nil, err
@@ -110,7 +113,7 @@ func validatePrivate(ctx context.Context, db *sql.DB) error {
 	if err := db.QueryRowContext(ctx, `SELECT count(*),min(version) FROM schema_version`).Scan(&rows, &version); err != nil || rows != 1 {
 		return fmt.Errorf("schema alimentar ausente ou incompleto")
 	}
-	if version != schemaVersion {
+	if version != 2 && version != schemaVersion {
 		return fmt.Errorf("versão de banco incompatível")
 	}
 
@@ -141,8 +144,50 @@ func validatePrivate(ctx context.Context, db *sql.DB) error {
 			return err
 		}
 	}
+	if version == schemaVersion {
+		for _, query := range []string{
+			`SELECT version,effective_from,body FROM goal_plans LIMIT 0`,
+			`SELECT key,hash,result FROM goal_requests LIMIT 0`,
+		} {
+			rows, err := db.QueryContext(ctx, query)
+			if err != nil {
+				return fmt.Errorf("schema de metas incompleto: %w", err)
+			}
+			if err = rows.Close(); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }
+
+// Only the validated private schema 2 can be upgraded. Never repair a damaged
+// current diary or reseed its catalog while adding goals.
+func (s *Store) migrateGoals(ctx context.Context) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var version int
+	if err = tx.QueryRowContext(ctx, `SELECT version FROM schema_version`).Scan(&version); err != nil {
+		return err
+	}
+	if version == schemaVersion {
+		return nil
+	}
+	if version != 2 {
+		return fmt.Errorf("versão de banco incompatível")
+	}
+	if _, err = tx.ExecContext(ctx, goalsSchema+` UPDATE schema_version SET version=3;`); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+const goalsSchema = `CREATE TABLE goal_plans(version INTEGER PRIMARY KEY,effective_from TEXT NOT NULL,body TEXT NOT NULL);
+CREATE INDEX goals_date ON goal_plans(effective_from,version);
+CREATE TABLE goal_requests(key TEXT PRIMARY KEY,hash TEXT NOT NULL,result TEXT NOT NULL);`
 
 func (s *Store) initialize(ctx context.Context, seed catalog.Seed) error {
 	// Reject incompatible versions before any DDL.
@@ -163,7 +208,7 @@ func (s *Store) initialize(ctx context.Context, seed catalog.Seed) error {
 	defer func() { _ = tx.Rollback() }()
 	_, err = tx.ExecContext(ctx, `
 CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
-INSERT INTO schema_version SELECT 2 WHERE NOT EXISTS (SELECT 1 FROM schema_version);
+INSERT INTO schema_version SELECT 3 WHERE NOT EXISTS (SELECT 1 FROM schema_version);
 CREATE TABLE IF NOT EXISTS meals(id TEXT PRIMARY KEY,version INTEGER NOT NULL,occurred_at INTEGER NOT NULL,body TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS meals_time ON meals(occurred_at,id);
 CREATE TABLE IF NOT EXISTS requests(key TEXT PRIMARY KEY,hash TEXT NOT NULL,meal_id TEXT NOT NULL);
@@ -173,7 +218,7 @@ CREATE TABLE IF NOT EXISTS inventory_requests(key TEXT PRIMARY KEY,hash TEXT NOT
 CREATE TABLE IF NOT EXISTS kitchen_equipment(name_key TEXT PRIMARY KEY,name TEXT NOT NULL,description TEXT,available INTEGER NOT NULL,version INTEGER NOT NULL,updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS kitchen_equipment_requests(key TEXT PRIMARY KEY,hash TEXT NOT NULL,result TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS catalog_seed(id INTEGER PRIMARY KEY CHECK(id=1),seed_edition TEXT NOT NULL DEFAULT '',seed_sha256 TEXT NOT NULL DEFAULT '',seed_count INTEGER NOT NULL DEFAULT 0,seeded_at TEXT NOT NULL DEFAULT '');
-CREATE TABLE IF NOT EXISTS catalog_seed_foods(id TEXT PRIMARY KEY,body TEXT NOT NULL);`)
+CREATE TABLE IF NOT EXISTS catalog_seed_foods(id TEXT PRIMARY KEY,body TEXT NOT NULL);`+goalsSchema)
 	if err != nil {
 		return err
 	}

@@ -9,7 +9,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const Version = "0.6.0"
+const Version = "0.7.0"
 
 type Empty struct{}
 type SearchInput struct {
@@ -24,6 +24,14 @@ func Register(server *mcp.Server, s *service.Service) {
 	write := func(name, desc string, destructive bool) *mcp.Tool {
 		return &mcp.Tool{Name: name, Description: desc, Annotations: &mcp.ToolAnnotations{DestructiveHint: &destructive, IdempotentHint: true}}
 	}
+	mcp.AddTool(server, read("diet_get_goals", "Consulta metas vigentes em date (hoje por padrão), origem, unidades nas chaves, fuso e versões. Sem metas retorna goals vazio. version é a revisão global para expected_version; plan_version identifica o conjunto vigente. Não calcula progresso nem consulta Garmin. Regras daily são valores diários; per_kg exigem peso de garmin_get_body_measurements: use a pesagem mais recente até a data consultada, respeite unidades e informe peso/data/origem. Sem peso mantenha fórmula e valor diário indisponível, nunca zero."), func(ctx context.Context, _ *mcp.CallToolRequest, in service.GoalsGetInput) (*mcp.CallToolResult, store.Goals, error) {
+		out, err := s.GetGoals(ctx, in)
+		return nil, out, err
+	})
+	mcp.AddTool(server, write("diet_update_goals", "Salva um conjunto completo de metas opcionais por nutriente, somente por pedido explícito. Consulte diet_get_goals antes e use version em expected_version. goals substitui o conjunto: preserve as metas que deseja manter; objeto vazio encerra todas na vigência indicada. fat_g nas metas é a soma de saturados e insaturados usada na apresentação, parcial se uma classe estiver desconhecida; não é um campo do catálogo. Chaves aceitas: calories_kcal, protein_g, carbohydrates_g, fat_g, fiber_g, saturated_fat_g, unsaturated_fat_g, calcium_mg, vitamin_b12_ug, vitamin_c_mg, potassium_mg, iron_mg. basis daily ou per_kg, criterion target/minimum/maximum/range; range usa value e max_value. Unidades nas chaves, por dia ou por kg por dia. Não deduz metas para outros nutrientes, não interpreta prescrições, não guarda peso Garmin. Histórico preservado; vale até o próximo conjunto por data, mesma data usa a última revisão. Retry exige mesma chave e conteúdo e retorna resposta original sem reaplicar; consulte novamente para estado atual.", true), func(ctx context.Context, _ *mcp.CallToolRequest, in service.GoalsUpdateInput) (*mcp.CallToolResult, store.GoalsResult, error) {
+		out, err := s.UpdateGoals(ctx, in)
+		return nil, out, err
+	})
 	mcp.AddTool(server, read("diet_list_kitchen_equipment", "Lista utensílios e eletrodomésticos declarados disponíveis em uma única cozinha, separados dos alimentos. Retorna nome, descrição opcional (null quando desconhecida), disponibilidade, versão, updated_at e storage=local. Descrição é contexto declarado, não ficha técnica verificada. updated_at é a última declaração, não uma verificação atual. Ausência não comprova que o usuário não possui o item; falha não significa inventário vazio. Siga next_offset até null."), func(ctx context.Context, _ *mcp.CallToolRequest, in service.EquipmentListInput) (*mcp.CallToolResult, store.EquipmentList, error) {
 		out, err := s.ListEquipment(ctx, in)
 		return nil, out, err

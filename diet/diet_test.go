@@ -75,8 +75,8 @@ func TestExplicitConfigAndIndependentDiaries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Tools) != 13 {
-		t.Fatalf("expected 13 tools, got %d", len(list.Tools))
+	if len(list.Tools) != 15 {
+		t.Fatalf("expected 15 tools, got %d", len(list.Tools))
 	}
 	for _, tool := range list.Tools {
 		if !strings.HasPrefix(tool.Name, "diet_") {

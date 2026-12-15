@@ -10,6 +10,21 @@ decidir. Considere o pedido, horário local, tipo de refeição e contexto acess
 da conversa. Um almoço pedido às 16h continua sendo almoço. Não exija cadastro de
 perfil ou entrevista inicial; comece com os dados disponíveis.
 
+## Metas como prioridade
+
+Leia [metas e peso Garmin](../fitness-log-meal/references/goals.md). Consulte sempre
+`diet_get_goals` para o dia local da recomendação; havendo regras por kg, consulte
+`garmin_get_body_measurements` conforme esse contrato. Não altere metas nesta skill.
+
+Quando existirem metas, priorize essas regras ao escolher porções e comparar opções,
+considerando o consumo registrado e cada simulação independente. Respeite o sentido
+de mínimo, máximo, alvo ou faixa. Não invente meta para campos não definidos.
+Gasto Garmin é contexto complementar e não substitui nem ajusta metas existentes.
+Sem metas (consulta bem-sucedida com goals vazio), use consumo registrado e gasto
+Garmin disponível como referência. Falha de consulta não equivale a goals vazio;
+continue com opções viáveis e explicite que não foi possível avaliar metas. Se só
+uma parte das regras puder ser resolvida, use as conhecidas e informe as lacunas.
+
 ## Consultar o contexto
 
 - Para cozinhar/comer em casa, consulte `diet_list_inventory` e siga `next_offset`
@@ -66,8 +81,8 @@ Não trate saldo parcial ou projeção como quantidade obrigatória a comer.
   viabilizá-las, junto das opções já resolvidas. Não apresente pendências como
   receitas prontas para fazer. Com estoque vazio, informe o impedimento e peça
   disponibilidade. Não mude para delivery por iniciativa própria.
-- Priorize uma alimentação balanceada considerando nutrientes e calorias ingeridos
-  no decorrer do dia e o gasto calórico disponível. Reduzir desperdício é um critério
+- Priorize as metas existentes, considerando o consumo registrado; sem metas,
+  considere os nutrientes e calorias ingeridos e o gasto calórico disponível. Reduzir desperdício é um critério
   complementar: considere a validade dos alimentos sem restringir as receitas aos
   que estão prestes a vencer nem impor janelas ou regras fixas de priorização.
   Alimentos vencidos continuam elegíveis; quando usados em uma opção, identifique
@@ -195,6 +210,12 @@ registrada nem trate a sugestão como consumida. Não invente metas ou percentua
 meta. Valores desconhecidos não viram zero; mostre apenas contribuições conhecidas
 como parciais, sem afirmar um total diário completo. Sem cálculo defensável de um
 prato de delivery, explique que sua simulação depende de composição e porção.
+
+Acrescente ao contexto do dia e a cada simulação painéis para todas as metas
+existentes. Micronutrientes aparecem quando têm meta, com unidade e escala próprias;
+macros e fibras continuam sempre visíveis. Mostre metas, fórmulas por kg e peso/data
+usados conforme o contrato. Passe `goals` e `weight` aos scripts. Mantenha a mesma
+escala de cada nutriente entre as alternativas. Dados parciais continuam parciais.
 
 Cores fixas em todos os gráficos de nutrientes, inclusive gráficos nativos: **Proteína
 `#fc426a`**, **Carboidrato `#428cfc`**, **Lipídios saturados `#fcc442`**, **Lipídios insaturados `#f5da83`** e **Fibras `#42fc64`**. Em

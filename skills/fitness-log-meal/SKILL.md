@@ -1,6 +1,6 @@
 ---
 name: fitness-log-meal
-description: Obrigatoriamente use essa skill quando o usuário informar que realizou qualquer refeição ou ingeriu qualquer alimento. Registra refeições e cadastra alimentos no Meu Fitness a partir de texto, áudio transcrito, fotos, vídeos e combinações; apresenta nutrientes por item e resumo visual do dia com gasto Garmin. Também corrige, exclui ou repete refeições quando solicitado. Use para consumo informado, não para registrar automaticamente planos ou sugestões de alimentação.
+description: Obrigatoriamente use essa skill quando o usuário informar que realizou qualquer refeição ou ingeriu qualquer alimento. Registra refeições e cadastra alimentos no Meu Fitness a partir de texto, áudio transcrito, fotos, vídeos e combinações; apresenta nutrientes por item e resumo visual do dia com gasto Garmin. Também consulta e gerencia metas nutricionais quando solicitado e corrige, exclui ou repete refeições. Use para consumo informado, não para registrar automaticamente planos ou sugestões de alimentação.
 ---
 
 # Registro de refeições
@@ -90,6 +90,14 @@ use o retorno como fonte dos números apresentados.
 - Se um rótulo divergir de um cadastro existente, não crie duplicata nem sobrescreva
   automaticamente: resolva versão/produto e peça correção explícita quando necessária.
 
+## Metas
+
+Ao consultar ou alterar metas, ou apresentar resumo após uma operação de refeição,
+leia [metas e peso Garmin](references/goals.md). Pedidos somente de metas seguem
+esse fluxo sem registrar refeições. Após uma escrita alimentar, consulte também
+`diet_get_goals` para cada dia afetado; regras por kg usam
+`garmin_get_body_measurements`. Falhas de leitura não desfazem uma escrita concluída.
+
 ## Resposta após sucesso
 
 1. Confirme brevemente a operação e a data/hora. Apresente uma tabela, nesta ordem:
@@ -125,7 +133,8 @@ use o retorno como fonte dos números apresentados.
 
 ## Gráficos consistentes
 
-Combine a tabela com dois gráficos de barras, textos breves e valores diretos:
+Combine a tabela com os gráficos de calorias, macros e fibras, mais painéis para
+as metas existentes, com textos breves e valores diretos:
 
 - **Calorias do dia:** barras horizontais com mesma escala e origem zero, comparando
   ingestão registrada e gasto Garmin. Destaque o saldo parcial em texto; cores neutras,
@@ -138,6 +147,10 @@ Combine a tabela com dois gráficos de barras, textos breves e valores diretos:
   estiver ausente/parcial, identifique a soma como parcial, sem sugerir proporção
   completa. Não misture kcal e gramas na mesma escala, não invente metas.
   Em exclusões, mostre só totais atualizados, sem destacar a refeição removida.
+
+Acrescente um painel de referência para cada meta definida, incluindo micronutrientes
+somente quando tiverem metas. Mostre consumo versus alvo/mínimo/máximo/faixa;
+preserve fórmula e identifique peso/data Garmin quando usado.
 
 Cores fixas em todos os gráficos de nutrientes, inclusive gráficos nativos: **Proteína
 `#fc426a`**, **Carboidrato `#428cfc`**, **Lipídios saturados `#fcc442`**, **Lipídios insaturados `#f5da83`** e **Fibras `#42fc64`**. Em
