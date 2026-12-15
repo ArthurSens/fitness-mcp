@@ -143,43 +143,85 @@ def goal_nutrients(data):
     return out
 
 
+def goal_progress(goal, data):
+    """Normalize against the rule reference, preserving unavailable and partial data."""
+    field = goal["field"]
+    value = data.get(field)
+    if value is not None and not number(value):
+        raise ValueError(f"Nutriente inválido: {field}")
+    reference = goal["upper"] if goal["criterion"] == "range" else goal["value"]
+    percent = None if value is None or reference in (None, 0) else value / reference * 100
+    return {"value": value, "reference": reference, "percent": percent,
+            "partial": field in data.get("partial_nutrients", [])}
+
+
 def draw_goals(axes, goals, day, after=None, maxima=None):
-    """One scale per nutrient; unknown and partial contributions never imply attainment."""
+    """A single panel for all goals; percentages permit unlike units on one axis."""
+    if not goals:
+        return
+    from matplotlib.patches import Patch
+    from matplotlib.ticker import PercentFormatter
+    axis = axes[0]
     day = goal_nutrients(day)
     after = None if after is None else goal_nutrients(after)
-    for axis, goal in zip(axes, goals):
+    rows = [("Registrado", day)] + ([] if after is None else [("Com esta receita", after)])
+    maximum = 100
+    for goal in goals:
+        for _, data in rows:
+            progress = goal_progress(goal, data)
+            maximum = max(maximum, progress["percent"] or 0)
+        ref = goal["upper"] if goal["criterion"] == "range" else goal["value"]
+        if ref:
+            maximum = max(maximum, (maxima or {}).get(goal["field"], 0) / ref * 100)
+    ticks, labels = [], []
+    for i, goal in enumerate(goals):
         field = goal["field"]
         label, unit = GOAL_FIELDS[field]
-        rows = [("Registrado", day)] + ([] if after is None else [("Com esta receita", after)])
-        maximum = max([data.get(field) or 0 for _, data in rows] +
-                      [goal["value"] or 0, goal["upper"] or 0, (maxima or {}).get(field, 0), 1])
-        for i, (name, data) in enumerate(rows):
-            value = data.get(field)
-            if value is not None and not number(value):
-                raise ValueError(f"Nutriente inválido: {field}")
-            partial = field in data.get("partial_nutrients", [])
-            text = "Não informado" if value is None else f"{fmt(value)} {unit}" + (" · contribuição conhecida/parcial" if partial else "")
-            if value is not None:
-                axis.barh(i, value, color=MACRO_COLORS.get(field, "#417CB5"), height=.4,
-                          alpha=.6 if i == 0 else 1, hatch="//" if partial else None)
-            axis.text((value or 0) + maximum * .02, i, text, va="center", fontsize=9)
+        center = i * 1.55
+        ticks.append(center)
+        labels.append(label)
         criterion = {"target": "Alvo", "minimum": "Mínimo", "maximum": "Máximo", "range": "Faixa"}[goal["criterion"]]
         target = goal["value"]
-        if target is not None:
-            axis.axvline(target, color="#333333", linestyle="--", linewidth=1)
-            if goal["upper"] is not None:
-                axis.axvspan(target, goal["upper"], color="#777777", alpha=.12)
-                axis.axvline(goal["upper"], color="#333333", linestyle="--", linewidth=1)
-            target_text = fmt(target) + (f"–{fmt(goal['upper'])}" if goal["upper"] is not None else "") + f" {unit}/dia"
-        else:
+        if target is None:
             target_text = goal["formula"]
-        axis.set_title(f"{label} · {criterion}: {target_text}{goal['note']}", loc="left", fontsize=10, pad=10)
-        axis.set_yticks(range(len(rows)), [name for name, _ in rows])
-        axis.set_xlim(0, maximum * 1.55)
-        axis.set_ylim(len(rows)-.5, -.5)
-        axis.set_xlabel(unit)
-        for side in ("top", "right", "left"):
-            axis.spines[side].set_visible(False)
+        else:
+            target_text = fmt(target) + (f"–{fmt(goal['upper'])}" if goal["upper"] is not None else "") + f" {unit}/dia"
+        if goal["criterion"] == "range" and goal["upper"]:
+            lower = target / goal["upper"] * 100
+            axis.barh(center, 100-lower, left=lower, height=.85, color="#777777", alpha=.12, zorder=0)
+            axis.vlines(lower, center-.43, center+.43, color="#777777", linestyle=":")
+        for j, (_, data) in enumerate(rows):
+            progress = goal_progress(goal, data)
+            value, percent = progress["value"], progress["percent"]
+            y = center + ((j-.5)*.37 if after is not None else 0)
+            if value is None:
+                text = "Não informado"
+            else:
+                text = f"{fmt(value)} {unit}"
+                if percent is not None:
+                    text += f" · {fmt(percent, 0)}%"
+                elif progress["reference"] == 0:
+                    text += " · referência zero; % indisponível"
+                if progress["partial"]:
+                    text += " · parcial"
+            if percent is not None:
+                axis.barh(y, percent, height=.29, color=MACRO_COLORS.get(field, "#417CB5"),
+                          alpha=.4 if j == 0 else 1, hatch="//" if progress["partial"] else None)
+            axis.text((percent or 0)+maximum*.02, y, text, va="center", fontsize=9)
+        axis.text(0, center+.56, f"{criterion}: {target_text}{goal['note']}", va="center", fontsize=8, color="#55616D")
+    axis.axvline(100, color="#555555", linestyle="--", linewidth=1, zorder=0)
+    axis.set_yticks(ticks, labels, fontsize=10)
+    axis.set_xlim(0, maximum*1.7)
+    axis.set_ylim(ticks[-1]+.95, -.7)
+    axis.set_title("Metas do dia · consumo registrado", loc="left", fontsize=12, pad=24)
+    axis.set_xlabel("% da referência · na faixa, 100% é o limite superior", fontsize=9)
+    axis.xaxis.set_major_formatter(PercentFormatter())
+    if after is not None:
+        axis.legend(handles=[Patch(facecolor="#808080", alpha=.4, label="Registrado"),
+                             Patch(facecolor="#808080", label="Com esta receita")],
+                    loc="upper right", bbox_to_anchor=(1, 1.15), frameon=False, fontsize=8, ncol=2)
+    for side in ("top", "right", "left"):
+        axis.spines[side].set_visible(False)
 
 
 def prepare(payload):
@@ -222,8 +264,9 @@ def render(payload, destination):
     from matplotlib.ticker import FuncFormatter, MaxNLocator
 
     goals = resolve_goals(payload, date)
-    fig, axes = plt.subplots(2 + len(goals), 1, figsize=(11, 6.4 + 2.5 * len(goals)),
-                             gridspec_kw={"height_ratios": [1, 1.65] + [1] * len(goals)})
+    goal_height = max(1.6, len(goals) * .85)
+    fig, axes = plt.subplots(2 + bool(goals), 1, figsize=(12, 6.4 + (2 + len(goals) * .8 if goals else 0)),
+                             gridspec_kw={"height_ratios": [1, 1.65] + ([goal_height] if goals else [])})
     energy, macros = axes[:2]
     fig.subplots_adjust(left=.18, right=.81, top=.86, bottom=.21, hspace=1.05)
     primary = "#417CB5"

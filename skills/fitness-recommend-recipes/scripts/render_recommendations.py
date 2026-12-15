@@ -246,7 +246,8 @@ def render(payload, destination):
     paths = []
 
     def figure(title):
-        fig, axes = plt.subplots(2 + len(goals), 1, figsize=(11, 8 + 2.5 * len(goals)), gridspec_kw={"height_ratios": [1, 1.35] + [1] * len(goals)})
+        goal_height = max(1.6, len(goals) * .85)
+        fig, axes = plt.subplots(2 + bool(goals), 1, figsize=(12, 8 + (2 + len(goals) * .8 if goals else 0)), gridspec_kw={"height_ratios": [1, 1.35] + ([goal_height] if goals else [])})
         fig.subplots_adjust(left=.29, right=.93, top=.86, bottom=.22, hspace=.72)
         fig.suptitle(title, x=.05, ha="left", fontsize=17, weight="bold")
         fig.text(.05, .9, f"{date} · somente consumo registrado", fontsize=10, color="#65717E")

@@ -434,6 +434,9 @@ O módulo diet salva fórmulas e não depende de Garmin. As skills consultam
 avaliado, convertem a unidade e mostram peso/data/origem do cálculo. Sem peso,
 fórmulas continuam disponíveis mas seus valores diários ficam indisponíveis.
 Macros e fibras continuam nos gráficos; micronutrientes aparecem quando têm metas.
+Todas as metas são reunidas em um único painel percentual, mantendo critérios,
+valores e unidades nos rótulos. As skills de refeições e receitas apenas consultam
+metas; criar, alterar ou encerrar metas fica fora dessas skills.
 Receitas priorizam metas existentes; sem metas, usam o gasto Garmin disponível.
 As novas ferramentas são incluídas por `diet.Diary.RegisterTools` (15 tools).
 Fitness Cloud e sua lista de permissões não são alterados nesta entrega.

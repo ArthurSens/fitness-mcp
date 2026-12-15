@@ -124,6 +124,51 @@ class ChartDataTests(unittest.TestCase):
         self.assertEqual(recipes[0]["after"]["fat_g"], 45)
         self.assertIn("fat_g", recipes[0]["after"]["partial_nutrients"])
 
+    def test_goal_percentages_preserve_rule_references_and_unknowns(self):
+        goal = {"field": "calcium_mg", "value": 800, "upper": 1000, "criterion": "range"}
+        data = {"calcium_mg": 600, "partial_nutrients": ["calcium_mg"]}
+        progress = charts._shared.goal_progress(goal, data)
+        self.assertEqual(progress["percent"], 60)
+        self.assertTrue(progress["partial"])
+        for criterion in ("target", "minimum", "maximum"):
+            rule = {**goal, "criterion": criterion, "upper": None}
+            self.assertEqual(charts._shared.goal_progress(rule, data)["percent"], 75)
+        rule = {**goal, "criterion": "maximum", "value": 100}
+        self.assertEqual(charts._shared.goal_progress(rule, data)["percent"], 600)
+        for value in (0, None):
+            rule = {**goal, "criterion": "target", "value": value}
+            self.assertIsNone(charts._shared.goal_progress(rule, data)["percent"])
+        self.assertIsNone(charts._shared.goal_progress(goal, {})["percent"])
+
+    @unittest.skipUnless(importlib.util.find_spec("matplotlib"), "Matplotlib opcional no cliente")
+    def test_render_has_one_goal_panel_for_all_nutrients(self):
+        from unittest.mock import patch
+        import matplotlib.pyplot as plt
+        from matplotlib.figure import Figure
+        payload = fixture()
+        payload["goals"] = {"date": payload["date"], "goals": {
+            "protein_g": {"basis": "daily", "value": 140, "criterion": "target"},
+            "calcium_mg": {"basis": "daily", "value": 800, "max_value": 1000, "criterion": "range"},
+            "vitamin_b12_ug": {"basis": "per_kg", "value": 0.03, "criterion": "minimum"},
+        }}
+        captured = []
+        close = plt.close
+        def capture(fig=None):
+            if isinstance(fig, Figure):
+                captured.append(fig)
+            close(fig)
+        with tempfile.TemporaryDirectory() as directory, patch.object(plt, "close", side_effect=capture):
+            charts.render(payload, directory)
+            charts._shared.render({**payload, "meal": payload["recipes"][0]["calculation"]},
+                                  Path(directory) / "summary.png")
+        self.assertEqual(len(captured), 4)
+        for fig in captured:
+            self.assertEqual(len(fig.axes), 3)
+            panel = fig.axes[-1]
+            self.assertEqual([tick.get_text() for tick in panel.get_yticklabels()],
+                             ["Proteínas", "Cálcio", "Vitamina B12"])
+            self.assertIn("%", panel.get_xlabel())
+
     def test_display_manifest_embeds_every_existing_chart(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

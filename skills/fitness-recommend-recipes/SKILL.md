@@ -211,11 +211,13 @@ meta. Valores desconhecidos não viram zero; mostre apenas contribuições conhe
 como parciais, sem afirmar um total diário completo. Sem cálculo defensável de um
 prato de delivery, explique que sua simulação depende de composição e porção.
 
-Acrescente ao contexto do dia e a cada simulação painéis para todas as metas
-existentes. Micronutrientes aparecem quando têm meta, com unidade e escala próprias;
+Acrescente ao contexto do dia e a cada simulação **um único painel com todas as metas**,
+com percentuais da referência no eixo e valores/unidades originais nos rótulos.
+Em faixas, 100% é o limite superior; mantenha o critério de cada regra explícito.
+Micronutrientes aparecem quando têm meta;
 macros e fibras continuam sempre visíveis. Mostre metas, fórmulas por kg e peso/data
 usados conforme o contrato. Passe `goals` e `weight` aos scripts. Mantenha a mesma
-escala de cada nutriente entre as alternativas. Dados parciais continuam parciais.
+escala percentual entre as alternativas. Dados parciais continuam parciais.
 
 Cores fixas em todos os gráficos de nutrientes, inclusive gráficos nativos: **Proteína
 `#fc426a`**, **Carboidrato `#428cfc`**, **Lipídios saturados `#fcc442`**, **Lipídios insaturados `#f5da83`** e **Fibras `#42fc64`**. Em

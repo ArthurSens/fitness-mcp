@@ -6,7 +6,7 @@ significa metas indisponíveis, não ausência de metas. Continue o fluxo com es
 
 A chave fat_g nas metas representa a soma de saturados e insaturados da apresentação,
 com cobertura parcial se qualquer classe estiver ausente/parcial. Ela não é um campo
-nutricional armazenado no catálogo. As demais chaves são nutrientes do diário e carrega sua unidade (kcal, g, mg ou ug).
+nutricional armazenado no catálogo. As demais chaves são nutrientes do diário e carregam sua unidade (kcal, g, mg ou ug).
 `basis=daily` usa `value` por dia; `basis=per_kg` multiplica `value` pelo peso em kg.
 `criterion` é `target`, `minimum`, `maximum` ou `range`; no último, `value` e
 `max_value` são os limites inferior e superior, ambos multiplicados pelo peso.
@@ -31,30 +31,14 @@ Para os renderizadores, acrescente ao payload:
 
 Os scripts resolvem as fórmulas, exibem referência por nutriente e acrescentam
 micronutrientes somente quando têm metas. Macros e fibras continuam sempre
-visíveis. Cada painel de meta tem unidade própria; não misture g, mg e µg.
+visíveis. Todas as metas ficam em um único painel, com percentuais da referência
+no eixo e valores/unidades originais nos rótulos. Em faixas, o limite superior
+representa 100%; identifique mínimo/máximo sem sugerir que exceder é melhor.
+Sem peso ou com referência zero, não calcule percentual. Hachuras indicam
+contribuições parciais; não classifique seu percentual como progresso definitivo.
+Esta referência é somente de leitura; as skills de refeições e receitas não
+criam, alteram nem excluem metas.
 Informe em texto se as metas ou o peso estão indisponíveis. Sem meta não desenhe
 um alvo. `null` não é zero; `partial_nutrients` não permite afirmar que a meta não
 foi atingida nem indicar uma quantidade exata que falta consumir. O diário cobre
 somente consumo registrado. Não diagnostique deficiência nem prescreva suplementos.
-
-## Alterar metas por pedido explícito
-
-Um pedido de consulta ou recomendação não autoriza alterar metas. Para definir,
-corrigir ou remover, consulte primeiro diet_get_goals e use `version` em
-`expected_version` de `diet_update_goals`, com nova `idempotency_key`,
-`effective_from` e `goals` contendo o conjunto COMPLETO desejado. Preserve as
-regras não alteradas; para recuperar o conjunto de uma vigência futura ou passada,
-consulte também essa data. Objeto vazio encerra todas as metas nessa data.
-Campos omitidos no conjunto removem aquela meta. `source` é origem declarada;
-não use inferências como se fossem instrução profissional.
-
-Pergunte somente se unidade, fórmula, critério, vigência ou intenção de alteração
-forem ambíguos. Para pedido com efeito imediato, use hoje no fuso configurado.
-Pedido de valor fixo sem indicação de mínimo/máximo usa `criterion=target`.
-Não converta uma fórmula por kg em valor fixo salvo. O histórico é preservado;
-um conjunto vale até a próxima vigência e a última revisão vence na mesma data.
-`version` é revisão global; `plan_version` é a revisão do conjunto vigente na data.
-
-Retry usa a MESMA chave e argumentos; retorna o resultado original, sem reaplicar.
-Conflito de versão exige reler e reconciliar. Confirme apenas escritas concluídas.
-Alterar metas não registra refeição, não altera inventário e não escreve no Garmin.
