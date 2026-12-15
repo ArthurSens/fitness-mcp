@@ -175,7 +175,8 @@ em JSON. O schema atual é **2**. A abertura valida o schema e a conclusão do
 provisionamento antes de disponibilizar os dados. A referência nutricional é
 copiada para o catálogo privado durante a criação do diário.
 
-As tabelas detalham lipídios saturados e insaturados. Gráficos agrupam as duas
+As tabelas mostram uma única coluna “Lipídios”, somando as contribuições conhecidas
+de saturados e insaturados, com dados ausentes e parciais identificados. Gráficos agrupam as duas
 classes em uma única barra “Lipídios”, com segmentos amarelos em tons próximos.
 A soma de apresentação preserva contribuições desconhecidas e parciais. Na pizza,
 os dois setores são adjacentes e a legenda agrupa os valores em “Lipídios”. Os critérios de

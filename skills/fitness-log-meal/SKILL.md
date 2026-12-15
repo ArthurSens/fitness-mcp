@@ -50,7 +50,7 @@ Com estimativas pendentes, apresente a proposta de toda a refeição e aguarde a
    para o produto exato. Veja [fontes e cadastro](references/food-sources.md).
 4. Cadastre diretamente com `diet_create_food` após verificar duplicatas. Preserve
    nome, marca, preparo, fonte e a base nutricional real, como 30 g ou 200 ml.
-   **Calorias são obrigatórias**; proteínas, carboidratos, lipídios saturados, insaturados e fibras podem
+   **Calorias são obrigatórias**; proteínas, carboidratos, lipídios e fibras podem
    ser omitidas/null quando desconhecidas. Zero só representa um zero informado.
    Não derive kcal obrigatoriamente dos macros, nem some fibras novamente aos carboidratos.
    Se a fonte informar saturados/insaturados, preserve-os nos campos opcionais
@@ -92,17 +92,13 @@ use o retorno como fonte dos números apresentados.
 
 ## Resposta após sucesso
 
-Mantenha **Lipídios saturados** e **Lipídios insaturados** nas colunas da tabela,
-usando `saturated_fat_g` e `unsaturated_fat_g`. Nos gráficos, agrupe ambos em
-**uma única barra “Lipídios”**, empilhando as classes em dois tons próximos de
-amarelo. O comprimento mostra a soma das contribuições conhecidas; as cores
-mostram a composição. Se alguma classe estiver ausente/parcial, marque a soma
-como parcial e não apresente uma proporção completa. Calorias vêm das ferramentas.
-A soma é de apresentação, sem acrescentar um campo nutricional ao servidor.
-
 1. Confirme brevemente a operação e a data/hora. Apresente uma tabela, nesta ordem:
-   **Alimento | Quantidade | kcal | Proteínas (g) | Carboidratos (g) | Lipídios saturados (g) | Lipídios insaturados (g) | Fibras (g)**,
-   incluindo a linha **Total da refeição**. Mantenha quantidades em g/ml, kcal inteiras
+   **Alimento | Quantidade | kcal | Proteínas (g) | Carboidratos (g) | Lipídios (g) | Fibras (g)**,
+   incluindo a linha **Total da refeição**. A coluna **Lipídios** soma
+   `saturated_fat_g` e `unsaturated_fat_g` apenas para apresentação. Se uma classe
+   estiver ausente/parcial, mostre a soma conhecida como **parcial**; se ambas
+   estiverem ausentes, mostre **não informado**. Use as calorias retornadas pela ferramenta.
+   Mantenha quantidades em g/ml, kcal inteiras
    e nutrientes com uma casa decimal; arredonde só para exibir. Identifique estimativas
    e escolhas automáticas sem parágrafos extensos.
 2. Consulte automaticamente `diet_get_consumption_totals` e
@@ -110,7 +106,7 @@ A soma é de apresentação, sem acrescentar um campo nutricional ao servidor.
    Faça leituras independentes em paralelo quando disponível. Em exclusões, mostre
    o dia atualizado sem chamar os itens excluídos de nova ingestão. Se uma correção
    mover a refeição de dia, atualize os dois dias afetados e identifique cada um.
-3. Mostre calorias, proteínas, carboidratos, lipídios saturados, insaturados e fibras **registrados no dia**,
+3. Mostre calorias, proteínas, carboidratos, lipídios e fibras **registrados no dia**,
    incluindo a refeição uma única vez. Use o total informado pela ferramenta, não
    uma soma da primeira página de refeições. `null` significa **não informado**;
    `partial_nutrients` marca somas de contribuições conhecidas como **parciais**.
@@ -136,7 +132,11 @@ Combine a tabela com dois gráficos de barras, textos breves e valores diretos:
   sem classificar déficit/superávit como bom ou ruim.
 - **Macros e fibras do dia:** uma barra horizontal empilhada para cada nutriente,
   em gramas, separando **Outras refeições do dia** e **Nesta refeição**. Mostre o total
-  de cada nutriente; lipídios têm uma única barra com dois segmentos de cor. Não misture kcal e gramas na mesma escala, não invente metas.
+  de cada nutriente. Em **Lipídios**, use uma única barra cuja extensão soma as
+  contribuições conhecidas de saturados e insaturados; empilhe as classes nos dois
+  tons de amarelo definidos abaixo para mostrar a composição. Se uma classe
+  estiver ausente/parcial, identifique a soma como parcial, sem sugerir proporção
+  completa. Não misture kcal e gramas na mesma escala, não invente metas.
   Em exclusões, mostre só totais atualizados, sem destacar a refeição removida.
 
 Cores fixas em todos os gráficos de nutrientes, inclusive gráficos nativos: **Proteína
