@@ -13,7 +13,7 @@ import (
 	"github.com/ArthurSens/fitness-mcp/internal/diet/catalog"
 )
 
-const schemaVersion = 1
+const schemaVersion = 2
 
 func connect(ctx context.Context, path string, create bool) (*sql.DB, error) {
 	if path == "" || path == ":memory:" {
@@ -163,7 +163,7 @@ func (s *Store) initialize(ctx context.Context, seed catalog.Seed) error {
 	defer func() { _ = tx.Rollback() }()
 	_, err = tx.ExecContext(ctx, `
 CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
-INSERT INTO schema_version SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM schema_version);
+INSERT INTO schema_version SELECT 2 WHERE NOT EXISTS (SELECT 1 FROM schema_version);
 CREATE TABLE IF NOT EXISTS meals(id TEXT PRIMARY KEY,version INTEGER NOT NULL,occurred_at INTEGER NOT NULL,body TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS meals_time ON meals(occurred_at,id);
 CREATE TABLE IF NOT EXISTS requests(key TEXT PRIMARY KEY,hash TEXT NOT NULL,meal_id TEXT NOT NULL);

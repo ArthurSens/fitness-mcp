@@ -16,7 +16,7 @@ import (
 func TestVolumePartialNutrientsAndSnapshots(t *testing.T) {
 	s, path := fixture(t)
 	ctx := context.Background()
-	input := CreateFoodInput{IdempotencyKey: "milk", Food: FoodInput{Name: "Bebida", Source: "Rótulo sintético por 200 ml", NutritionBasis: &catalog.NutritionBasis{Quantity: 200, Unit: "ml", Nutrients: catalog.Values{Calories: domain.Number(100), Protein: domain.Number(4), Fat: domain.Number(0)}}}}
+	input := CreateFoodInput{IdempotencyKey: "milk", Food: FoodInput{Name: "Bebida", Source: "Rótulo sintético por 200 ml", NutritionBasis: &catalog.NutritionBasis{Quantity: 200, Unit: "ml", Nutrients: catalog.Values{Calories: domain.Number(100), Protein: domain.Number(4), SaturatedFat: domain.Number(0)}}}}
 	food, err := s.CreateFood(ctx, input)
 	if err != nil || food.Complete {
 		t.Fatalf("partial food: %+v %v", food, err)
@@ -30,7 +30,7 @@ func TestVolumePartialNutrientsAndSnapshots(t *testing.T) {
 	meal := result.Meal
 	item := meal.Items[0]
 	n := meal.Nutrients
-	if n.Calories != 125 || *n.Protein != 5 || *n.Fat != 0 || n.Carbs != nil || n.Fiber != nil || !slices.Contains(n.Partial, "fiber_g") || item.Unit != "ml" || item.Quantity != 250 || item.Grams != 0 || item.Source != input.Food.Source {
+	if n.Calories != 125 || *n.Protein != 5 || n.SaturatedFat == nil || *n.SaturatedFat != 0 || n.Carbs != nil || n.Fiber != nil || !slices.Contains(n.Partial, "fiber_g") || item.Unit != "ml" || item.Quantity != 250 || item.Grams != 0 || item.Source != input.Food.Source {
 		t.Fatalf("volume/partial: %+v", meal)
 	}
 	encoded, _ := json.Marshal(meal)

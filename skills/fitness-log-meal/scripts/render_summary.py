@@ -15,13 +15,15 @@ from pathlib import Path
 
 
 FIELDS = [("protein_g", "Proteínas"), ("carbohydrates_g", "Carboidratos"),
-          ("fat_g", "Gorduras"), ("fiber_g", "Fibras")]
+          ("saturated_fat_g", "Lipídios saturados"),
+          ("unsaturated_fat_g", "Lipídios insaturados"), ("fiber_g", "Fibras")]
 
 
 MACRO_COLORS = {
     "protein_g": "#fc426a",
     "carbohydrates_g": "#428cfc",
-    "fat_g": "#fcc442",
+    "saturated_fat_g": "#fcc442",
+    "unsaturated_fat_g": "#b58af2",
     "fiber_g": "#42fc64",
 }
 

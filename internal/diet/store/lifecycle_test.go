@@ -112,6 +112,7 @@ func TestRejectUnsupportedAndDamagedDatabasesWithoutRepair(t *testing.T) {
 	ctx := context.Background()
 	for _, mutation := range []string{
 		`UPDATE schema_version SET version=999`,
+		`UPDATE schema_version SET version=1`,
 		`DELETE FROM catalog_seed`,
 		`DROP TABLE meals`,
 		`DELETE FROM catalog_seed_foods WHERE id='taco:1'`,

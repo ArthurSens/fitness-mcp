@@ -16,7 +16,7 @@ import (
 
 func foodInput(kcal float64) FoodInput {
 	p, c, f, fiber := 23.0, 4.0, 2.0, 0.0
-	return FoodInput{Name: "Whey de baunilha", Brand: "Marca Teste", Preparation: "Em pó", Source: "Rótulo informado pelo usuário", Per100g: catalog.Values{Calories: &kcal, Protein: &p, Carbs: &c, Fat: &f, Fiber: &fiber}}
+	return FoodInput{Name: "Whey de baunilha", Brand: "Marca Teste", Preparation: "Em pó", Source: "Rótulo informado pelo usuário", Per100g: catalog.Values{Calories: &kcal, Protein: &p, Carbs: &c, SaturatedFat: &f, UnsaturatedFat: &f, Fiber: &fiber}}
 }
 
 func TestCustomFoodLifecycleAndMealHistory(t *testing.T) {

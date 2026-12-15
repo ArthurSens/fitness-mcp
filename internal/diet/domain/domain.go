@@ -10,19 +10,29 @@ import (
 // Nutrients keeps unknown values distinct from measured zero. In aggregates,
 // Partial lists nutrients whose values sum only the known contributions.
 type Nutrients struct {
-	Calories float64  `json:"calories_kcal"`
-	Protein  *float64 `json:"protein_g"`
-	Carbs    *float64 `json:"carbohydrates_g"`
-	Fat      *float64 `json:"fat_g"`
-	Fiber    *float64 `json:"fiber_g"`
-	Partial  []string `json:"partial_nutrients,omitempty"`
+	Calories       float64  `json:"calories_kcal"`
+	Protein        *float64 `json:"protein_g"`
+	Carbs          *float64 `json:"carbohydrates_g"`
+	Fiber          *float64 `json:"fiber_g"`
+	Calcium        *float64 `json:"calcium_mg"`
+	B12            *float64 `json:"vitamin_b12_ug"`
+	VitaminC       *float64 `json:"vitamin_c_mg"`
+	Potassium      *float64 `json:"potassium_mg"`
+	Iron           *float64 `json:"iron_mg"`
+	SaturatedFat   *float64 `json:"saturated_fat_g"`
+	UnsaturatedFat *float64 `json:"unsaturated_fat_g"`
+	Partial        []string `json:"partial_nutrients,omitempty"`
 }
 
 func Number(v float64) *float64 { return &v }
 
 // ZeroNutrients is the identity for an aggregate over zero records.
 func ZeroNutrients() Nutrients {
-	return Nutrients{Protein: Number(0), Carbs: Number(0), Fat: Number(0), Fiber: Number(0)}
+	return Nutrients{
+		Protein: Number(0), Carbs: Number(0), Fiber: Number(0),
+		Calcium: Number(0), B12: Number(0), VitaminC: Number(0), Potassium: Number(0), Iron: Number(0),
+		SaturatedFat: Number(0), UnsaturatedFat: Number(0),
+	}
 }
 func scale(v *float64, f float64) *float64 {
 	if v == nil {
@@ -31,7 +41,13 @@ func scale(v *float64, f float64) *float64 {
 	return Number(*v * f)
 }
 func (n Nutrients) Scale(f float64) Nutrients {
-	return Nutrients{Calories: n.Calories * f, Protein: scale(n.Protein, f), Carbs: scale(n.Carbs, f), Fat: scale(n.Fat, f), Fiber: scale(n.Fiber, f), Partial: slices.Clone(n.Partial)}
+	return Nutrients{
+		Calories: n.Calories * f, Protein: scale(n.Protein, f), Carbs: scale(n.Carbs, f),
+		Fiber: scale(n.Fiber, f), Calcium: scale(n.Calcium, f),
+		B12: scale(n.B12, f), VitaminC: scale(n.VitaminC, f), Potassium: scale(n.Potassium, f), Iron: scale(n.Iron, f),
+		SaturatedFat: scale(n.SaturatedFat, f), UnsaturatedFat: scale(n.UnsaturatedFat, f),
+		Partial: slices.Clone(n.Partial),
+	}
 }
 func (n Nutrients) Add(o Nutrients) Nutrients {
 	out := Nutrients{Calories: n.Calories + o.Calories}
@@ -42,8 +58,14 @@ func (n Nutrients) Add(o Nutrients) Nutrients {
 	}{
 		{"protein_g", n.Protein, o.Protein, &out.Protein},
 		{"carbohydrates_g", n.Carbs, o.Carbs, &out.Carbs},
-		{"fat_g", n.Fat, o.Fat, &out.Fat},
 		{"fiber_g", n.Fiber, o.Fiber, &out.Fiber},
+		{"calcium_mg", n.Calcium, o.Calcium, &out.Calcium},
+		{"vitamin_b12_ug", n.B12, o.B12, &out.B12},
+		{"vitamin_c_mg", n.VitaminC, o.VitaminC, &out.VitaminC},
+		{"potassium_mg", n.Potassium, o.Potassium, &out.Potassium},
+		{"iron_mg", n.Iron, o.Iron, &out.Iron},
+		{"saturated_fat_g", n.SaturatedFat, o.SaturatedFat, &out.SaturatedFat},
+		{"unsaturated_fat_g", n.UnsaturatedFat, o.UnsaturatedFat, &out.UnsaturatedFat},
 	}
 	for _, f := range fields {
 		if f.a == nil || f.b == nil || slices.Contains(n.Partial, f.name) || slices.Contains(o.Partial, f.name) {
@@ -60,8 +82,29 @@ func (n Nutrients) Add(o Nutrients) Nutrients {
 	}
 	return out
 }
+
+// MarkPartial flags unknown contributions even in a single-record aggregate.
+// It does not change any nutrient value or mutate the original partial list.
+func (n Nutrients) MarkPartial() Nutrients {
+	n.Partial = slices.Clone(n.Partial)
+	for _, field := range []struct {
+		name  string
+		value *float64
+	}{
+		{"protein_g", n.Protein}, {"carbohydrates_g", n.Carbs}, {"fiber_g", n.Fiber},
+		{"calcium_mg", n.Calcium}, {"vitamin_b12_ug", n.B12},
+		{"vitamin_c_mg", n.VitaminC}, {"potassium_mg", n.Potassium}, {"iron_mg", n.Iron},
+		{"saturated_fat_g", n.SaturatedFat}, {"unsaturated_fat_g", n.UnsaturatedFat},
+	} {
+		if field.value == nil && !slices.Contains(n.Partial, field.name) {
+			n.Partial = append(n.Partial, field.name)
+		}
+	}
+	return n
+}
+
 func (n Nutrients) Valid() bool {
-	for _, v := range []*float64{&n.Calories, n.Protein, n.Carbs, n.Fat, n.Fiber} {
+	for _, v := range []*float64{&n.Calories, n.Protein, n.Carbs, n.Fiber, n.Calcium, n.B12, n.VitaminC, n.Potassium, n.Iron, n.SaturatedFat, n.UnsaturatedFat} {
 		if v != nil && (math.IsNaN(*v) || math.IsInf(*v, 0) || *v < 0) {
 			return false
 		}

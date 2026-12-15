@@ -227,5 +227,6 @@ func (s *Store) Totals(ctx context.Context, start, end int64) (Totals, error) {
 			}
 		}
 	}
+	out.Nutrients = out.Nutrients.MarkPartial()
 	return out, rows.Err()
 }

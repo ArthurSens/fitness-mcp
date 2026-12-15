@@ -3,7 +3,7 @@
 Servidor MCP pessoal **inteiramente em Go**, com uma conexão e dois módulos:
 
 - **Garmin:** leitura de saúde/atividades e escrita de treinos, agenda e medidas no Garmin Connect.
-- **diet:** catálogo de alimentos, inventário de disponibilidade e diário de refeições em SQLite local, com cálculo de calorias, proteínas, carboidratos, gorduras e fibras, inclusive sem registrar consumo.
+- **diet:** catálogo de alimentos, inventário de disponibilidade e diário de refeições em SQLite local, com cálculo de calorias, proteínas, carboidratos, lipídios saturados e insaturados, fibras e cinco micronutrientes opcionais: cálcio, vitamina B12, vitamina C, potássio e ferro, inclusive sem registrar consumo.
 
 Um processo, um binário e uma imagem Docker. Ferramentas têm prefixos `garmin_` e `diet_`.
 Não há gateway ou processo Python em execução. O pacote Meu Fitness inclui skills para
@@ -300,6 +300,19 @@ No `diet`, corrigir um alimento não muda refeições anteriores. Trocar os iten
 uma refeição recalcula com o catálogo atual; editar apenas notas/horário preserva
 o snapshot nutricional. Quantidades estimadas podem ser marcadas `estimated`.
 Totais representam apenas o que foi registrado. Veja [dados nutricionais](docs/nutrition-data.md).
+
+Cadastros em `nutrition_basis.nutrients` ou `per_100g` aceitam `calcium_mg`,
+`vitamin_b12_ug` (microgramas), `vitamin_c_mg`, `potassium_mg` e `iron_mg`.
+Todos são opcionais; omitidos/null ficam desconhecidos. Refeições calculam esses
+valores pelas quantidades e preservam snapshots; totais identificam contribuições
+incompletas em `partial_nutrients`. `complete` indica calorias, proteínas, carboidratos,
+lipídios saturados, insaturados e fibras conhecidos, sem exigir micronutrientes. A TACO incorporada fornece
+quatro deles quando disponíveis; B12 exige outra fonte identificada no cadastro.
+`saturated_fat_g` e `unsaturated_fat_g` informam lipídios saturados e insaturados
+em gramas, com valores opcionais e totais parciais. Na TACO, insaturados são a
+soma de mono e poli-insaturados conhecidos da mesma linha. As calorias vêm da
+fonte nutricional. Tabelas e gráficos mostram as duas classes separadamente;
+critérios de sugestões continuam os mesmos.
 
 O inventário guarda presença e validade opcional por alimento, incluindo sobras,
 preparos, óleos e temperos; não controla quantidades e não sofre baixa ao registrar

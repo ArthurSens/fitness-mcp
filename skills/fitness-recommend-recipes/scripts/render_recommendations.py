@@ -32,8 +32,11 @@ _spec.loader.exec_module(_shared)
 FIELDS, number, fmt = _shared.FIELDS, _shared.number, _shared.fmt
 MACRO_COLORS = _shared.MACRO_COLORS
 ALL_FIELDS = [("calories_kcal", "Calorias")] + FIELDS
+SUPPORTED_PARTIAL_FIELDS = set(dict(FIELDS)) | {
+    "calcium_mg", "vitamin_b12_ug", "vitamin_c_mg", "potassium_mg", "iron_mg",
+}
 BASE, RECIPE, REFERENCE = "#B8C7D3", "#137C83", "#7B8795"
-PIE_COLORS = [MACRO_COLORS[field] for field, _ in FIELDS[:3]]
+PIE_COLORS = [MACRO_COLORS[field] for field, _ in FIELDS[:4]]
 
 
 def nutrients(raw):
@@ -46,9 +49,11 @@ def nutrients(raw):
             raise ValueError(f"Nutriente inválido: {field}")
         out[field] = value
     partial = raw.get("partial_nutrients", [])
-    if not isinstance(partial, list) or any(field not in dict(FIELDS) for field in partial):
+    if not isinstance(partial, list) or any(
+            not isinstance(field, str) or field not in SUPPORTED_PARTIAL_FIELDS for field in partial):
         raise ValueError("partial_nutrients inválido")
-    out["partial_nutrients"] = partial
+    # Validate micronutrient markers but retain only displayed nutrient fields.
+    out["partial_nutrients"] = [field for field in partial if field in dict(FIELDS)]
     return out
 
 
@@ -152,7 +157,7 @@ def draw_energy(axis, day, garmin, maximum, recipe=None):
 
 
 def draw_pie(axis, day):
-    fields = [field for field, _ in FIELDS[:3]]
+    fields = [field for field, _ in FIELDS[:4]]
     values = [day[field] for field in fields]
     complete = all(v is not None for v in values) and not any(f in day.get("partial_nutrients", []) for f in fields)
     axis.set_title("Nutrientes registrados · gramas", loc="left", weight="bold", pad=14)
@@ -167,7 +172,7 @@ def draw_pie(axis, day):
         message = "Dados incompletos\nProporções indisponíveis" if not complete else "Nenhum nutriente\nregistrado"
         axis.text(-.65, 0, message, ha="center", va="center", fontsize=11, color="#65717E")
     for i, (field, label) in enumerate(FIELDS):
-        y = .65 - i * .43
+        y = .8 - i * .38
         axis.text(.55, y, label, color=MACRO_COLORS[field], fontsize=10, weight="bold")
         axis.text(.55, y-.16, value_label(day, field), fontsize=11)
     axis.set_xlim(-1.8, 2.5)
@@ -225,7 +230,7 @@ def render(payload, destination):
     fig, (energy, pie) = figure("Seu dia até agora")
     draw_energy(energy, day, garmin, kcal_max)
     draw_pie(pie, day)
-    fig.text(.05, .16, "Pizza: proporção em gramas entre proteínas, carboidratos e gorduras; não é % das calorias.", fontsize=9)
+    fig.text(.05, .16, "Pizza: proporção em gramas entre proteínas, carboidratos e lipídios saturados/insaturados; não é % das calorias.", fontsize=9)
     fig.text(.05, .13, "Fibras aparecem separadamente para não somá-las novamente aos carboidratos.", fontsize=9)
     basis = garmin.get("projection_basis") or "Projeção de gasto indisponível."
     fig.text(.05, .085, textwrap.fill(f"Projeção estimada: {basis}", 115), fontsize=9, color="#65717E")

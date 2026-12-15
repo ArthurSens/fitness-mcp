@@ -32,8 +32,14 @@ não um padrão de 1. Não informe `per_100g` e `nutrition_basis` simultaneament
 
 Formato legado: `per_100g` contém os mesmos campos nutricionais por 100 g.
 Na busca, `nutrition_basis` é autoritativa quando presente; senão use `per_100g`.
-`complete=false` não impede consumo quando calorias estão presentes; indica que
-um ou mais nutrientes opcionais estão desconhecidos.
+`complete` indica calorias, proteínas, carboidratos, lipídios saturados,
+insaturados e fibras conhecidos. Calorias conhecidas permitem registrar consumo
+mesmo com outros nutrientes ausentes. Micronutrientes são independentes do indicador.
+
+`saturated_fat_g` e `unsaturated_fat_g` informam as duas classes de lipídios em g.
+Use insaturados informados pela fonte ou mono + poli conhecidos na mesma fonte/base.
+Omitir/null significa desconhecido. Cada classe é calculada e armazenada
+separadamente, sem calcular calorias a partir dela.
 
 ## Correção da tabela nutricional
 
@@ -64,7 +70,9 @@ editar um alimento não altera refeições já salvas.
 ## Valores desconhecidos e totais
 
 Nutrientes dos itens: `calories_kcal` numérico obrigatório; `protein_g`,
-`carbohydrates_g`, `fat_g` e `fiber_g` numéricos ou null.
+`carbohydrates_g`, `fiber_g`, `saturated_fat_g` e `unsaturated_fat_g`
+numéricos ou null. Os cinco micronutrientes opcionais seguem a mesma regra;
+consulte os schemas para nomes e unidades.
 No total de refeição/dia, `partial_nutrients` lista os campos com contribuições
 desconhecidas. Um total numérico parcial é apenas a soma conhecida; quando não há
 nenhum valor conhecido, o campo permanece null. Zero conhecido continua zero.

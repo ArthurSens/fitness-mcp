@@ -18,25 +18,37 @@ import (
 var bundled []byte
 
 type Values struct {
-	Calories *float64 `json:"calories_kcal"`
-	Protein  *float64 `json:"protein_g,omitempty"`
-	Carbs    *float64 `json:"carbohydrates_g,omitempty"`
-	Fat      *float64 `json:"fat_g,omitempty"`
-	Fiber    *float64 `json:"fiber_g,omitempty"`
+	Calories       *float64 `json:"calories_kcal"`
+	Protein        *float64 `json:"protein_g,omitempty"`
+	Carbs          *float64 `json:"carbohydrates_g,omitempty"`
+	Fiber          *float64 `json:"fiber_g,omitempty"`
+	Calcium        *float64 `json:"calcium_mg,omitempty" jsonschema:"Cálcio em mg na base informada. Opcional; desconhecido não é zero."`
+	B12            *float64 `json:"vitamin_b12_ug,omitempty" jsonschema:"Vitamina B12 em microgramas (µg) na base informada. Opcional; desconhecido não é zero."`
+	VitaminC       *float64 `json:"vitamin_c_mg,omitempty" jsonschema:"Vitamina C em mg na base informada. Opcional; desconhecido não é zero."`
+	Potassium      *float64 `json:"potassium_mg,omitempty" jsonschema:"Potássio em mg na base informada. Opcional; desconhecido não é zero."`
+	Iron           *float64 `json:"iron_mg,omitempty" jsonschema:"Ferro em mg na base informada. Opcional; desconhecido não é zero."`
+	SaturatedFat   *float64 `json:"saturated_fat_g,omitempty" jsonschema:"Ácidos graxos saturados em g na base informada. Opcional; desconhecido não é zero."`
+	UnsaturatedFat *float64 `json:"unsaturated_fat_g,omitempty" jsonschema:"Ácidos graxos insaturados em g: total informado pela fonte ou soma de mono + poli-insaturados conhecidos na mesma fonte/base. Opcional; use apenas dados da fonte."`
 }
 
+// Complete reports whether energy, proteins, carbohydrates, both lipid classes
+// and fiber are known. Micronutrients are independently optional.
 func (v Values) Complete() bool {
-	return v.Calories != nil && v.Protein != nil && v.Carbs != nil && v.Fat != nil && v.Fiber != nil
+	return v.Calories != nil && v.Protein != nil && v.Carbs != nil && v.SaturatedFat != nil && v.UnsaturatedFat != nil && v.Fiber != nil
 }
 func (v Values) Nutrients() domain.Nutrients {
-	return domain.Nutrients{Calories: *v.Calories, Protein: v.Protein, Carbs: v.Carbs, Fat: v.Fat, Fiber: v.Fiber}
+	return domain.Nutrients{
+		Calories: *v.Calories, Protein: v.Protein, Carbs: v.Carbs, Fiber: v.Fiber,
+		Calcium: v.Calcium, B12: v.B12, VitaminC: v.VitaminC, Potassium: v.Potassium, Iron: v.Iron,
+		SaturatedFat: v.SaturatedFat, UnsaturatedFat: v.UnsaturatedFat,
+	}
 }
 
 // NutritionBasis preserves the actual quantity and unit printed by the source.
 type NutritionBasis struct {
 	Quantity  float64 `json:"quantity" jsonschema:"Quantidade positiva de referência dos nutrientes, como 30 ou 200."`
 	Unit      string  `json:"unit" jsonschema:"Unidade da base nutricional: somente g ou ml."`
-	Nutrients Values  `json:"nutrients" jsonschema:"Calorias obrigatórias. Proteínas, carboidratos, gorduras e fibras opcionais; ausente não é zero."`
+	Nutrients Values  `json:"nutrients" jsonschema:"Calorias obrigatórias. Macros, fibras, frações saturada/insaturada dos lipídios, cálcio, vitamina B12, vitamina C, potássio e ferro opcionais; ausente não é zero. Unidades nos nomes: g, mg ou ug."`
 }
 
 func (b NutritionBasis) Valid() bool {
@@ -196,7 +208,7 @@ func (f Food) Validate() error {
 	if f.NutritionBasis != nil && (!b.Valid() || hasValues(f.Per100g)) {
 		return fmt.Errorf("nutrition_basis inválida ou conflitante com per_100g: %s", f.ID)
 	}
-	for _, v := range []*float64{b.Nutrients.Calories, b.Nutrients.Protein, b.Nutrients.Carbs, b.Nutrients.Fat, b.Nutrients.Fiber} {
+	for _, v := range []*float64{b.Nutrients.Calories, b.Nutrients.Protein, b.Nutrients.Carbs, b.Nutrients.Fiber, b.Nutrients.Calcium, b.Nutrients.B12, b.Nutrients.VitaminC, b.Nutrients.Potassium, b.Nutrients.Iron, b.Nutrients.SaturatedFat, b.Nutrients.UnsaturatedFat} {
 		if v != nil && !(domain.Nutrients{Calories: *v}).Valid() {
 			return fmt.Errorf("nutriente inválido: %s", f.ID)
 		}
@@ -207,7 +219,7 @@ func (f Food) Validate() error {
 	return nil
 }
 func hasValues(v Values) bool {
-	return v.Calories != nil || v.Protein != nil || v.Carbs != nil || v.Fat != nil || v.Fiber != nil
+	return v.Calories != nil || v.Protein != nil || v.Carbs != nil || v.Fiber != nil || v.Calcium != nil || v.B12 != nil || v.VitaminC != nil || v.Potassium != nil || v.Iron != nil || v.SaturatedFat != nil || v.UnsaturatedFat != nil
 }
 func (c *Catalog) Calculate(input []domain.ItemInput) ([]domain.Item, domain.Nutrients, error) {
 	if len(input) < 1 || len(input) > 100 {
@@ -264,26 +276,8 @@ func (c *Catalog) Calculate(input []domain.ItemInput) ([]domain.Item, domain.Nut
 		}
 	}
 	// Even one incomplete item must flag an incomplete aggregate.
-	total = markPartial(total)
+	total = total.MarkPartial()
 	return items, total, nil
-}
-func markPartial(n domain.Nutrients) domain.Nutrients {
-	// Adding a zero contribution flags unknown fields while keeping them null.
-	zero := domain.ZeroNutrients()
-	out := n.Add(zero)
-	if n.Protein == nil {
-		out.Protein = nil
-	}
-	if n.Carbs == nil {
-		out.Carbs = nil
-	}
-	if n.Fat == nil {
-		out.Fat = nil
-	}
-	if n.Fiber == nil {
-		out.Fiber = nil
-	}
-	return out
 }
 
 // WithFoods returns a request-local view. The bundled catalog is never mutated.
@@ -319,7 +313,7 @@ func InitialSeed(extraPath string) (Seed, error) {
 		return Seed{}, err
 	}
 	data := bundled
-	edition := "TACO-4-2011/project-subset-v1"
+	edition := "TACO-4-2011/project-subset-v2"
 	if extraPath != "" {
 		data, err = json.Marshal(c.foods)
 		if err != nil {

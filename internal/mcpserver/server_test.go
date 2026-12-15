@@ -106,7 +106,7 @@ func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
 	if readded["item"].(map[string]any)["description"] != nil {
 		t.Fatal("readd recovered old description")
 	}
-	food := call("diet_create_food", map[string]any{"idempotency_key": "food-1", "food": map[string]any{"name": "Alimento de teste", "source": "rótulo sintético", "per_100g": map[string]any{"calories_kcal": 200, "protein_g": 10, "carbohydrates_g": 25, "fat_g": 5, "fiber_g": 2}}}, false)
+	food := call("diet_create_food", map[string]any{"idempotency_key": "food-1", "food": map[string]any{"name": "Alimento de teste", "source": "rótulo sintético", "per_100g": map[string]any{"calories_kcal": 200, "protein_g": 10, "carbohydrates_g": 25, "fiber_g": 2}}}, false)
 	// The service returns a food directly.
 	foodID := food["id"]
 	if foodID == nil {
