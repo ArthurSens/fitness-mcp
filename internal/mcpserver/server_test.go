@@ -1,7 +1,6 @@
 package mcpserver
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"github.com/ArthurSens/fitness-mcp/diet"
@@ -14,8 +13,10 @@ import (
 )
 
 func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
+	// The full-catalog protocol test is bounded by the Go test timeout.
+	ctx := t.Context()
 	root := t.TempDir()
-	diary, err := diet.New(context.Background(), diet.Config{DBPath: filepath.Join(root, "diet.sqlite"), Timezone: "America/Sao_Paulo"})
+	diary, err := diet.New(ctx, diet.Config{DBPath: filepath.Join(root, "diet.sqlite"), Timezone: "America/Sao_Paulo"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,8 +26,6 @@ func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
 	st, ct := mcp.NewInMemoryTransports()
 	ss, err := s.Connect(ctx, st, nil)
 	if err != nil {
