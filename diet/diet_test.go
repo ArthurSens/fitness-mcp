@@ -134,7 +134,7 @@ func TestAdditionalCatalogImportedOnlyOnce(t *testing.T) {
 		t.Fatalf("combined catalog missing: %d %v", count, err)
 	}
 	cs := connect(t, ctx, d)
-	for _, id := range []string{"custom:example", "taco:182"} {
+	for _, id := range []string{"custom:example", "taco:182", "usda:321358", "usda:167512"} {
 		got := call(t, ctx, cs, "diet_search_foods", map[string]any{"query": id})
 		if got["matches"] != float64(1) || got["foods"].([]any)[0].(map[string]any)["id"] != id {
 			t.Fatalf("missing imported food %s: %v", id, got)

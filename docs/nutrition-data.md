@@ -142,10 +142,71 @@ insaturados e fibras conhecidos. Os cinco micronutrientes são opcionais e
 independentes desse indicador. Consulte valores individuais e `partial_nutrients`
 para avaliar os totais.
 
+## USDA FoodData Central
+
+O catálogo `internal/diet/catalog/usda.json` incorpora **8.217 alimentos**:
+424 de Foundation Foods (arquivo de 29/10/2026) e 7.793 de SR Legacy
+(edição final de abril/2018). Com os 597 da TACO, são **8.814 alimentos**.
+Não inclui os conjuntos Branded, FNDDS ou Experimental Foods.
+
+Fonte: U.S. Department of Agriculture, Agricultural Research Service,
+Beltsville Human Nutrition Research Center. FoodData Central. Consultado em
+15/12/2026. Dados em domínio público, publicados sob **CC0 1.0**:
+[licenciamento](https://fdc.nal.usda.gov/),
+[downloads oficiais](https://fdc.nal.usda.gov/download-datasets/) e
+[documentação Foundation Foods](https://fdc.nal.usda.gov/Foundation_Foods_Documentation/).
+
+Arquivos de entrada fixados (não incluídos no Git):
+
+| Conjunto | Arquivo oficial | SHA-256 do ZIP |
+| --- | --- | --- |
+| Foundation | [FoodData_Central_foundation_food_json_2026-10-29.zip](https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_foundation_food_json_2026-10-29.zip) | `dd414cc9f1a132626bad354ef6655972c78b44aff14f16114dc899708663c579` |
+| SR Legacy | [FoodData_Central_sr_legacy_food_json_2018-04.zip](https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_json_2018-04.zip) | `0fe8ae486a2c8eb42cb96413f058deb51863a46c8fb8eeb4b1fb45006dd338ef` |
+
+O importador em Go verifica hashes, tipo de conjunto, contagens, IDs duplicados,
+unidades e validade dos nutrientes. Para reproduzir, baixe os dois ZIPs acima e execute
+na raiz do repositório:
+
+```sh
+go run ./scripts/import-usda -foundation /caminho/foundation.zip -legacy /caminho/legacy.zip
+```
+
+IDs são `usda:<fdcId>`; nomes e grupos permanecem em inglês, como publicados.
+Buscas por nome usam esses termos; não há tradução automática. Cada registro
+informa conjunto, versão do download e URL oficial em `source`, preservados nos
+itens de refeições. Registros de fontes distintas permanecem separados.
+O servidor não precisa de chave de API, rede ou arquivos de entrada em execução.
+
+Os nutrientes representam 100 g da parte descrita na fonte (incluindo descrições
+especiais, como alimentos em base seca). O mapeamento usa IDs de nutrientes USDA:
+
+| Campo | ID USDA | Unidade |
+| --- | --- | --- |
+| Calorias | 2048, depois 2047, depois 1008 | kcal |
+| Proteína / carboidratos por diferença | 1003 / 1005 | g |
+| Fibra / saturados | 1079 / 1258 | g |
+| Cálcio / ferro / potássio / vitamina C | 1087 / 1089 / 1092 / 1162 | mg |
+| Vitamina B12 | 1178 | µg |
+| Insaturados | soma de 1292 (mono) + 1293 (poli), somente com ambos conhecidos | g |
+
+A energia prioriza o valor publicado com fatores específicos de Atwater (2048),
+depois os gerais (2047), depois a energia legada em kcal (1008). Não se recalcula
+energia por macros nem se usa kJ como kcal. O modelo atual usa apenas saturados e insaturados; lipídios totais (1004) não são exportados.
+São preservados os valores publicados, inclusive zeros explícitos; ausências
+continuam desconhecidas. Os 50 registros Foundation sem calorias continuam
+pesquisáveis, mas não podem ser usados em cálculos até haver calorias conhecidas,
+seguindo a regra já aplicada à TACO.
+
+Dez registros Foundation publicam carboidratos por diferença negativos (IDs
+2727566–2727571, 2727575–2727576, 2747656 e 2747673). Apenas esse campo fica
+indisponível no catálogo, sem convertê-lo em zero; cálculos indicam
+`carbohydrates_g` como parcial. Os demais dados desses registros são preservados.
+Não se preenchem lacunas usando outro alimento ou outra tabela.
+
 ## Alimentos cadastrados pelo MCP
 
 `diet_create_food` e `diet_update_food` persistem alimentos personalizados no
-SQLite do diário. A TACO e o arquivo adicional também são copiados para esse
+SQLite do diário. TACO, USDA e o arquivo adicional também são copiados para esse
 banco na criação. Cada cadastro personalizado tem ID
 `custom:<uuid>`, versão, origem, datas e base nutricional. A busca e o cálculo
 consultam somente os registros daquele diário a cada chamada. `complete=false` informa calorias/macros/fibras ausentes,
@@ -159,9 +220,11 @@ Para industrializados, usa rótulo e fabricante oficial. A pesquisa é feita
 pelo cliente, que cadastra os dados e sua fonte no MCP; o servidor não navega
 nem importa dados automaticamente da internet.
 
-Assim, apenas a TACO é importada e distribuída com o servidor. TBCA (brasileira)
-e USDA FoodData Central (Estados Unidos) são referências de pesquisa da skill,
-não catálogos incorporados nem integrações de importação automática.
+TACO e USDA FoodData Central são embutidas no executável e copiadas para o
+SQLite ao criar um diário. As consultas carregam o catálogo privado em memória,
+sem rede. A TBCA continua sendo referência externa de pesquisa. Bancos existentes
+não são repopulados: atualizar o executável não adiciona a USDA a esses diários
+nem reescreve refeições salvas.
 
 A correção exige versão atual e não modifica refeições salvas. Um recálculo
 explícito dos itens usa o catálogo atual. Alterar apenas notas/horário preserva

@@ -17,6 +17,9 @@ import (
 //go:embed foods.json
 var bundled []byte
 
+//go:embed usda.json
+var bundledUSDA []byte
+
 type Values struct {
 	Calories       *float64 `json:"calories_kcal"`
 	Protein        *float64 `json:"protein_g,omitempty"`
@@ -92,6 +95,11 @@ func New(extraPath string) (*Catalog, error) {
 	if err := json.Unmarshal(bundled, &foods); err != nil {
 		return nil, err
 	}
+	var usda []Food
+	if err := json.Unmarshal(bundledUSDA, &usda); err != nil {
+		return nil, err
+	}
+	foods = append(foods, usda...)
 	if extraPath != "" {
 		b, err := os.ReadFile(extraPath)
 		if err != nil {
@@ -312,13 +320,12 @@ func InitialSeed(extraPath string) (Seed, error) {
 	if err != nil {
 		return Seed{}, err
 	}
-	data := bundled
-	edition := "TACO-4-2011/project-subset-v2"
+	data, err := json.Marshal(c.foods)
+	if err != nil {
+		return Seed{}, err
+	}
+	edition := "TACO-4-2011/project-subset-v2+USDA-Foundation-2026-10-29+SR-Legacy-2018-04"
 	if extraPath != "" {
-		data, err = json.Marshal(c.foods)
-		if err != nil {
-			return Seed{}, err
-		}
 		edition += "+json"
 	}
 	return Seed{Edition: edition, SHA256: fmt.Sprintf("%x", sha256.Sum256(data)), Foods: c.foods}, nil
