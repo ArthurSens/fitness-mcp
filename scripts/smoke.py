@@ -67,10 +67,17 @@ def main():
             assert readded["item"]["description"] is None
             assert tool("garmin_search_exercises", {"query": "squat", "limit": 2})["data"]
             foods = tool("diet_search_foods", {"query": "banana prata"})
-            food_id = next(f["id"] for f in foods["foods"] if f["complete"])
+            food = next(f for f in foods["foods"] if f["id"] == "taco:182")
+            # Known calories allow consumption even when lipid classes are unknown.
+            assert food["per_100g"]["calories_kcal"] is not None
+            assert not food["complete"]
+            food_id = food["id"]
             tool("diet_update_inventory", {"idempotency_key": "stock-add", "action": "add", "name": "Banana prata"})
             calculated = tool("diet_calculate_nutrients", {"items": [{"food_id": food_id, "quantity": 100, "unit": "g"}]})
             assert calculated["nutrients"]["calories_kcal"] > 0
+            for field in ("saturated_fat_g", "unsaturated_fat_g"):
+                assert calculated["nutrients"][field] is None
+                assert field in calculated["nutrients"]["partial_nutrients"]
             assert tool("diet_get_consumption_totals", {"start_date": "2026-12-01", "end_date": "2026-12-01"})["meal_count"] == 0
             meal = tool("diet_record_meal", {"idempotency_key": "smoke-meal", "occurred_at": "2026-12-01T12:00:00-03:00",
                                              "items": [{"food_id": food_id, "grams": 100}]})
