@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/ArthurSens/fitness-mcp/diet"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -46,8 +45,9 @@ func call(t *testing.T, ctx context.Context, cs *mcp.ClientSession, name string,
 }
 
 func TestExplicitConfigAndIndependentDiaries(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
+	// These integration tests provision the full bundled catalog under -race.
+	// Use the test lifecycle rather than a machine-dependent wall-clock limit.
+	ctx := t.Context()
 	root := t.TempDir()
 	// The library must not read the local command's environment configuration.
 	t.Setenv("DIET_DB_PATH", filepath.Join(root, "must-not-exist.sqlite"))
@@ -134,7 +134,7 @@ func TestAdditionalCatalogImportedOnlyOnce(t *testing.T) {
 		t.Fatalf("combined catalog missing: %d %v", count, err)
 	}
 	cs := connect(t, ctx, d)
-	for _, id := range []string{"custom:example", "taco:182"} {
+	for _, id := range []string{"custom:example", "taco:182", "usda:321358", "usda:167512"} {
 		got := call(t, ctx, cs, "diet_search_foods", map[string]any{"query": id})
 		if got["matches"] != float64(1) || got["foods"].([]any)[0].(map[string]any)["id"] != id {
 			t.Fatalf("missing imported food %s: %v", id, got)

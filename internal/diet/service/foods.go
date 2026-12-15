@@ -30,7 +30,7 @@ type CreateFoodInput struct {
 }
 
 type UpdateFoodInput struct {
-	ID              string    `json:"id" jsonschema:"ID do alimento no SQLite, inclusive taco: ou custom:. Use diet_search_foods."`
+	ID              string    `json:"id" jsonschema:"ID do alimento no SQLite, inclusive taco:, usda: ou custom:. Use diet_search_foods."`
 	ExpectedVersion int       `json:"expected_version" jsonschema:"Versão atual retornada por search_foods; impede sobrescrever outra correção."`
 	Food            FoodInput `json:"food" jsonschema:"Cadastro completo corrigido. Substitui os dados do alimento; não altera refeições salvas."`
 }

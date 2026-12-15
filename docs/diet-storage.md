@@ -1,7 +1,7 @@
 # Catálogo privado e armazenamento
 
 Todos os diários, inclusive o MCP local, mantêm a tabela nutricional no seu
-SQLite. Cada banco tem sua cópia editável da TACO, alimentos adicionais,
+SQLite. Cada banco tem sua cópia editável da TACO, USDA e alimentos adicionais,
 inventários, refeições e chaves de idempotência. Os metadados da carga
 identificam a referência importada.
 

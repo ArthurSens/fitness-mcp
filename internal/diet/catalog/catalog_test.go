@@ -3,6 +3,7 @@ package catalog
 import (
 	"math"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/ArthurSens/fitness-mcp/internal/diet/domain"
@@ -13,7 +14,7 @@ func TestOfficialCatalogAndPortionMath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Count() != 597 {
+	if c.Count() != 597+424+7793 {
 		t.Fatalf("food count %d", c.Count())
 	}
 	r, err := c.Search("BANÁNA prata crua", 20)
@@ -57,7 +58,7 @@ func TestTACOMicronutrientsAndProvenance(t *testing.T) {
 		t.Fatalf("micronutrient trace lost: %+v %+v %v", items, n, err)
 	}
 	for _, f := range c.foods {
-		if f.Per100g.B12 != nil {
+		if strings.HasPrefix(f.ID, "taco:") && f.Per100g.B12 != nil {
 			t.Fatalf("B12 fabricated for %s", f.ID)
 		}
 	}

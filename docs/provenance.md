@@ -24,7 +24,7 @@ Implementação inicial em 06/12/2026.
   Copyright (c) 2020-2026 Ron Klinkien, licença MIT preservada em
   [LICENSE-PYTHON-GARMINCONNECT](LICENSE-PYTHON-GARMINCONNECT).
   A biblioteca Python não é dependência de execução ou de build.
-- Composição nutricional TACO: atribuição e transformações em
+- Composição nutricional TACO e USDA FoodData Central (CC0): atribuição e transformações em
   [nutrition-data.md](nutrition-data.md). O catálogo é incorporado ao binário.
 
 As demais dependências Go estão identificadas e fixadas em `go.mod`/`go.sum`.

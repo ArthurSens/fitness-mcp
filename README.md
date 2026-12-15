@@ -84,14 +84,14 @@ encerra o transporte e então chama `Close`. `Ping(ctx)`, `FoodCount(ctx)` e
 O registro deve ocorrer uma vez por servidor, antes de atender chamadas.
 
 Todos os diários usam um catálogo privado no SQLite, inclusive no MCP local.
-`Create(ctx, cfg)` reserva exclusivamente um arquivo novo e importa a TACO (e o
+`Create(ctx, cfg)` reserva exclusivamente um arquivo novo e importa TACO e USDA (e o
 JSON adicional opcional) na mesma transação do schema e dos metadados da carga.
 `Open(ctx, cfg)` exige um arquivo existente com schema atual e carga concluída;
-nunca cria banco, repõe alimentos ausentes ou importa novamente a TACO.
+nunca cria banco, repõe alimentos ausentes ou importa novamente as referências.
 `New` escolhe entre essas duas operações para a conveniência do CLI.
 
 Buscas e cálculos leem somente os alimentos daquele banco; atualizações do executável não trocam a sua
-edição da tabela. Itens `taco:` e `custom:` podem ser corrigidos com versão atual.
+edição das tabelas. Itens `taco:`, `usda:` e `custom:` podem ser corrigidos com versão atual.
 `provenance` distingue valores informados pelo usuário da referência inicial,
 cuja cópia completa é preservada no SQLite. Refeições salvas mantêm seus
 nutrientes e versões, até uma substituição explícita dos seus itens.
@@ -259,7 +259,7 @@ Veja [configuração, autenticação Garmin no container e teste no ChatGPT](doc
 | `diet_update_kitchen_equipment` | Cadastra, descreve ou remove disponibilidade por declaração explícita, com chave idempotente |
 | `diet_get_goals` / `diet_update_goals` | Consulta e define metas opcionais fixas ou por kg, com vigência e histórico |
 | `diet_calculate_nutrients` | Calcula ingredientes e total sem registrar refeição ou alterar inventário |
-| `diet_search_foods` | Busca TACO, catálogo adicional e alimentos cadastrados |
+| `diet_search_foods` | Busca TACO, USDA, catálogo adicional e alimentos cadastrados |
 | `diet_create_food` / `diet_update_food` | Cadastro/correção por base nutricional em g ou ml |
 | `diet_record_meal` | Registra alimentos em g/ml; calcula nutrientes no servidor |
 | `diet_list_meals` | Consulta refeições, IDs e versões; siga `next_offset` |
