@@ -27,6 +27,15 @@ provisionamento deve investigar e reparar esse estado; a biblioteca não apaga
 arquivos automaticamente. Criação, cadastro de contas e autorização são tarefas
 separadas: não há identidade ou seleção de conta dentro da biblioteca.
 
+## Evolução das metas
+
+A abertura de um banco privado válido no schema 2 acrescenta somente as tabelas
+de metas e seu diário de idempotência, em transação, atualizando para schema 3.
+Catálogo, snapshots, inventários, refeições e suas chaves são preservados.
+Bancos incompletos, schemas anteriores ou incompatíveis são recusados. Ausência
+das tabelas de metas em schema 3 é dano, não autorização para recriá-las vazias.
+Servidores antigos recusam o schema 3; preserve um backup antes de atualizar.
+
 ## Backup e restauração
 
 Inclua todo o SQLite e use um procedimento consistente com WAL. O backup contém

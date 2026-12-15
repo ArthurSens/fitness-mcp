@@ -179,3 +179,15 @@ real precisa ser diagnosticada e informada, sem alegar renderização inexistent
 Isso corrige instruções permissivas e a ausência de orientações de incorporação.
 Os testes locais não comprovam a renderização em um chat específico; a validação
 no cliente conectado continua necessária após publicar e sincronizar o pacote.
+
+## Metas nutricionais — versão 1.5.0
+
+Inclui diet_get_goals e diet_update_goals, vigência e histórico, regras diárias
+fixas ou por kg. As skills resolvem peso pela ferramenta Garmin já existente.
+Receitas priorizam metas; sem metas, usam gasto Garmin. Os gráficos mantêm macros
+e fibras e acrescentam um único painel com todas as metas, em percentuais da referência,
+preservando valores e unidades nos rótulos.
+Dados parciais e falhas de consulta continuam explícitos. Atualize primeiro o
+servidor compatível e depois sincronize o pacote; sincronização não reinicia o MCP.
+Valide também consultas sem metas, apenas proteína, micronutriente com valor
+parcial, fórmula sem peso Garmin, edição de meta e correção de refeição em outro dia.

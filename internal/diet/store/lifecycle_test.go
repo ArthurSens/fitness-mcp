@@ -115,6 +115,8 @@ func TestRejectUnsupportedAndDamagedDatabasesWithoutRepair(t *testing.T) {
 		`UPDATE schema_version SET version=1`,
 		`DELETE FROM catalog_seed`,
 		`DROP TABLE meals`,
+		`DROP TABLE goal_plans`,
+		`DROP TABLE goal_requests`,
 		`DELETE FROM catalog_seed_foods WHERE id='taco:1'`,
 	} {
 		t.Run(mutation, func(t *testing.T) {

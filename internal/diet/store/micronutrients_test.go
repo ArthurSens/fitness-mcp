@@ -33,6 +33,10 @@ func TestOptionalNutrientsPreserveExistingPrivateJSONAndHashes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Simulate the previous private schema, retaining all existing diary data.
+	if _, err := s.db.Exec(`DROP TABLE goal_plans; DROP TABLE goal_requests; UPDATE schema_version SET version=2`); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -61,6 +65,9 @@ func TestOptionalNutrientsPreserveExistingPrivateJSONAndHashes(t *testing.T) {
 		}
 	}
 	ctx := context.Background()
+	if goals, err := s.GetGoals(ctx, "2026-12-01", "UTC"); err != nil || len(goals.Goals) != 0 {
+		t.Fatalf("migrated goals: %+v %v", goals, err)
+	}
 	old, found, err := s.Replay(ctx, "legacy-key", "meal-hash")
 	if err != nil || !found || old.Nutrients.Calcium != nil || old.Nutrients.B12 != nil {
 		t.Fatalf("legacy replay: %+v %v", old, err)

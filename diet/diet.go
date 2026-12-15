@@ -103,7 +103,7 @@ func privateDiary(db *store.Store, loc *time.Location) *Diary {
 	return &Diary{service: &service.Service{Store: db, Location: loc}}
 }
 
-// RegisterTools binds the 13 existing diet_ tools to this diary. It does not
+// RegisterTools binds the 15 existing diet_ tools to this diary. It does not
 // register Garmin, connection_status, middleware, or a transport. Register once
 // per server, before serving requests. The caller must keep the diary open.
 func (d *Diary) RegisterTools(server *mcp.Server) {
