@@ -52,7 +52,7 @@ func New(ctx context.Context, cfg Config) (*Diary, error) {
 }
 
 // Create exclusively provisions a new private diary with its own copy of the
-// bundled TACO. It refuses any existing destination. Schema, reference data and
+// bundled TACO and USDA catalogs. It refuses any existing destination. Schema, reference data and
 // completion metadata commit atomically. A failed provisioning may leave an
 // incomplete file; Open rejects it and Create never overwrites it.
 func Create(ctx context.Context, cfg Config) (*Diary, error) {

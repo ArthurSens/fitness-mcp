@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/ArthurSens/fitness-mcp/diet"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -25,8 +24,9 @@ func toolError(t *testing.T, ctx context.Context, cs *mcp.ClientSession, name st
 }
 
 func TestPrivateCatalogIsolationSnapshotsAndRestore(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
+	// These integration tests provision the full bundled catalog under -race.
+	// Use the test lifecycle rather than a machine-dependent wall-clock limit.
+	ctx := t.Context()
 	root := t.TempDir()
 	cfg := diet.Config{DBPath: filepath.Join(root, "a ?#%.sqlite"), Timezone: "America/Sao_Paulo"}
 	a, err := diet.Create(ctx, cfg)
