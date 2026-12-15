@@ -144,11 +144,12 @@ cálculo por ingrediente. Não peça comida pelo usuário.
 ## Apresentar
 
 Antes das opções, mostre uma vez o contexto do dia: consumo registrado com calorias,
-proteínas, carboidratos, gorduras e fibras do dia, gasto acumulado Garmin e projeção
+proteínas, carboidratos, lipídios e fibras do dia, gasto acumulado Garmin e projeção
 separada. Use **barras para calorias** (ingestão registrada, gasto acumulado e gasto
 projetado identificado como estimativa) e **pizza para nutrientes**. Identifique a
-base da pizza: proporção em gramas entre proteínas, carboidratos e gorduras, sem
-apresentá-la como distribuição calórica. Mostre fibras em gramas ao lado da pizza,
+base da pizza: proporção em gramas entre proteínas, carboidratos e lipídios, com
+saturados e insaturados em setores adjacentes nos dois tons de amarelo e uma
+única entrada “Lipídios” com o detalhamento das classes. Não a apresente como distribuição calórica. Mostre fibras em gramas ao lado da pizza,
 sem somá-las novamente aos carboidratos. Exiba os valores de todos os campos;
 identifique nutrientes desconhecidos como **não informado** e totais incompletos
 como **parciais**. Com nutrientes incompletos ou soma zero, preserve seus valores
@@ -166,8 +167,12 @@ exato. Se não encontrar imagem adequada/acessível, apresente a receita sem fot
 não invente URLs, não dependa de outro plugin e não deixe a imagem bloquear a resposta.
 
 Para cada receita calculada, mantenha a tabela na ordem
-**Ingrediente | Quantidade | kcal | Proteínas (g) | Carboidratos (g) | Gorduras (g) | Fibras (g)**,
-com linha **Total da receita**, seguida de um parágrafo curto de preparo. Os totais
+**Ingrediente | Quantidade | kcal | Proteínas (g) | Carboidratos (g) | Lipídios (g) | Fibras (g)**,
+com linha **Total da receita**, seguida de um parágrafo curto de preparo. A coluna
+**Lipídios** soma `saturated_fat_g` e `unsaturated_fat_g` apenas para apresentação.
+Se uma classe estiver ausente/parcial, mostre a soma conhecida como **parcial**;
+se ambas estiverem ausentes, mostre **não informado**. Use as calorias calculadas
+pela ferramenta. Os totais
 devem corresponder à porção apresentada. Arredonde apenas para exibir: kcal inteiras,
 nutrientes com uma casa decimal. Explique brevemente diferenças úteis entre opções.
 No delivery, adapte o detalhamento ao que está efetivamente disponível.
@@ -176,8 +181,12 @@ No delivery, adapte o detalhamento ao que está efetivamente disponível.
 
 Mostre, para **cada receita**, barras empilhadas com **Já registrado no dia** e
 **Esta receita**, totalizando o consumo diário simulado. Use um painel de calorias
-em **kcal** e outro de proteínas, carboidratos, gorduras e fibras em **g**; não
-misture kcal e gramas no mesmo eixo. Inclua valores e legenda. Use as mesmas cores
+em **kcal** e outro de proteínas, carboidratos, lipídios agrupados e fibras em **g**; não
+misture kcal e gramas no mesmo eixo. Use **uma única barra “Lipídios”**, com a soma
+das contribuições conhecidas de saturados e insaturados. Empilhe as classes nos dois
+tons próximos de amarelo definidos abaixo para mostrar a composição; uma classe
+ausente/parcial torna a soma parcial, sem indicar proporção completa. Inclua valores
+e legenda. Use as mesmas cores
 e escalas entre as opções para permitir comparação.
 
 Cada simulação soma a porção calculada ao **mesmo consumo diário atual**, de forma
@@ -188,7 +197,7 @@ como parciais, sem afirmar um total diário completo. Sem cálculo defensável d
 prato de delivery, explique que sua simulação depende de composição e porção.
 
 Cores fixas em todos os gráficos de nutrientes, inclusive gráficos nativos: **Proteína
-`#fc426a`**, **Carboidrato `#428cfc`**, **Gordura `#fcc442`** e **Fibras `#42fc64`**. Em
+`#fc426a`**, **Carboidrato `#428cfc`**, **Lipídios saturados `#fcc442`**, **Lipídios insaturados `#f5da83`** e **Fibras `#42fc64`**. Em
 barras empilhadas, use a cor do nutriente nas duas parcelas: opacidade de 30% para o
 restante já registrado e cor sólida com contorno para a refeição ou receita em destaque.
 Preserve hachuras para dados parciais.

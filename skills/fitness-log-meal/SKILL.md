@@ -50,9 +50,12 @@ Com estimativas pendentes, apresente a proposta de toda a refeição e aguarde a
    para o produto exato. Veja [fontes e cadastro](references/food-sources.md).
 4. Cadastre diretamente com `diet_create_food` após verificar duplicatas. Preserve
    nome, marca, preparo, fonte e a base nutricional real, como 30 g ou 200 ml.
-   **Calorias são obrigatórias**; proteínas, carboidratos, gorduras e fibras podem
+   **Calorias são obrigatórias**; proteínas, carboidratos, lipídios e fibras podem
    ser omitidas/null quando desconhecidas. Zero só representa um zero informado.
    Não derive kcal obrigatoriamente dos macros, nem some fibras novamente aos carboidratos.
+   Se a fonte informar saturados/insaturados, preserve-os nos campos opcionais
+   `saturated_fat_g`/`unsaturated_fat_g`. Não deduza insaturados por diferença
+   entre total e saturados; ausência dessas frações não impede o cadastro.
 5. Se a fonte for ilegível/incompleta, tente a fonte oficial; pergunte apenas o que
    continuar impedindo identificar o produto ou obter calorias e base. Para um
    produto cujo rótulo faça sentido, peça foto. Sem calorias confiáveis, não cadastre
@@ -90,8 +93,12 @@ use o retorno como fonte dos números apresentados.
 ## Resposta após sucesso
 
 1. Confirme brevemente a operação e a data/hora. Apresente uma tabela, nesta ordem:
-   **Alimento | Quantidade | kcal | Proteínas (g) | Carboidratos (g) | Gorduras (g) | Fibras (g)**,
-   incluindo a linha **Total da refeição**. Mantenha quantidades em g/ml, kcal inteiras
+   **Alimento | Quantidade | kcal | Proteínas (g) | Carboidratos (g) | Lipídios (g) | Fibras (g)**,
+   incluindo a linha **Total da refeição**. A coluna **Lipídios** soma
+   `saturated_fat_g` e `unsaturated_fat_g` apenas para apresentação. Se uma classe
+   estiver ausente/parcial, mostre a soma conhecida como **parcial**; se ambas
+   estiverem ausentes, mostre **não informado**. Use as calorias retornadas pela ferramenta.
+   Mantenha quantidades em g/ml, kcal inteiras
    e nutrientes com uma casa decimal; arredonde só para exibir. Identifique estimativas
    e escolhas automáticas sem parágrafos extensos.
 2. Consulte automaticamente `diet_get_consumption_totals` e
@@ -99,7 +106,7 @@ use o retorno como fonte dos números apresentados.
    Faça leituras independentes em paralelo quando disponível. Em exclusões, mostre
    o dia atualizado sem chamar os itens excluídos de nova ingestão. Se uma correção
    mover a refeição de dia, atualize os dois dias afetados e identifique cada um.
-3. Mostre calorias, proteínas, carboidratos, gorduras e fibras **registrados no dia**,
+3. Mostre calorias, proteínas, carboidratos, lipídios e fibras **registrados no dia**,
    incluindo a refeição uma única vez. Use o total informado pela ferramenta, não
    uma soma da primeira página de refeições. `null` significa **não informado**;
    `partial_nutrients` marca somas de contribuições conhecidas como **parciais**.
@@ -125,11 +132,15 @@ Combine a tabela com dois gráficos de barras, textos breves e valores diretos:
   sem classificar déficit/superávit como bom ou ruim.
 - **Macros e fibras do dia:** uma barra horizontal empilhada para cada nutriente,
   em gramas, separando **Outras refeições do dia** e **Nesta refeição**. Mostre o total
-  de cada nutriente. Não misture kcal e gramas na mesma escala, não invente metas.
+  de cada nutriente. Em **Lipídios**, use uma única barra cuja extensão soma as
+  contribuições conhecidas de saturados e insaturados; empilhe as classes nos dois
+  tons de amarelo definidos abaixo para mostrar a composição. Se uma classe
+  estiver ausente/parcial, identifique a soma como parcial, sem sugerir proporção
+  completa. Não misture kcal e gramas na mesma escala, não invente metas.
   Em exclusões, mostre só totais atualizados, sem destacar a refeição removida.
 
 Cores fixas em todos os gráficos de nutrientes, inclusive gráficos nativos: **Proteína
-`#fc426a`**, **Carboidrato `#428cfc`**, **Gordura `#fcc442`** e **Fibras `#42fc64`**. Em
+`#fc426a`**, **Carboidrato `#428cfc`**, **Lipídios saturados `#fcc442`**, **Lipídios insaturados `#f5da83`** e **Fibras `#42fc64`**. Em
 barras empilhadas, use a cor do nutriente nas duas parcelas: opacidade de 30% para o
 restante já registrado e cor sólida com contorno para a refeição ou receita em destaque.
 Preserve hachuras para dados parciais.

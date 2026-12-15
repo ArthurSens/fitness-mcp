@@ -16,23 +16,71 @@ SPEC.loader.exec_module(charts)
 
 
 def fixture():
-    def nutrients(kcal, protein, carbs, fat, fiber):
+    def nutrients(kcal, protein, carbs, saturated, unsaturated, fiber):
         return dict(zip((field for field, _ in charts.ALL_FIELDS),
-                        (kcal, protein, carbs, fat, fiber)))
+                        (kcal, protein, carbs, saturated, unsaturated, fiber)))
     return {
         "date": "2026-12-09",
         "totals": {"start_date": "2026-12-09", "end_date": "2026-12-09",
-                   "nutrients": nutrients(1200, 70, 140, 40, 18)},
+                   "nutrients": nutrients(1200, 70, 140, 12, 28, 18)},
         "garmin": {"date": "2026-12-09", "calories_kcal": 1700,
                    "projected_calories_kcal": 2400, "projection_basis": "Histórico sintético"},
         "recipes": [
-            {"name": "Opção A", "calculation": {"nutrients": nutrients(450, 30, 45, 17, 6)}},
-            {"name": "Opção B", "calculation": {"nutrients": nutrients(650, 45, 65, 23, 9)}},
+            {"name": "Opção A", "calculation": {"nutrients": nutrients(450, 30, 45, 5, 12, 6)}},
+            {"name": "Opção B", "calculation": {"nutrients": nutrients(650, 45, 65, 7, 16, 9)}},
         ],
     }
 
 
 class ChartDataTests(unittest.TestCase):
+    def test_extra_nutrients_do_not_change_existing_chart_data(self):
+        payload = fixture()
+        before = charts.prepare(payload)
+        summary = {"totals": payload["totals"], "garmin": payload["garmin"],
+                   "meal": payload["recipes"][0]["calculation"]}
+        summary_before = charts._shared.prepare(summary)
+        micros = {"calcium_mg": 200, "vitamin_b12_ug": None, "vitamin_c_mg": 0,
+                  "potassium_mg": 300, "iron_mg": None}
+        for raw in [payload["totals"]["nutrients"]] + [r["calculation"]["nutrients"] for r in payload["recipes"]]:
+            raw.update(micros)
+            raw["partial_nutrients"] = list(micros)
+        self.assertEqual(charts.prepare(payload), before)
+        self.assertEqual(charts._shared.prepare(summary), summary_before)
+
+    def test_lipid_classes_keep_independent_values_and_coverage(self):
+        payload = fixture()
+        payload["recipes"][0]["calculation"]["nutrients"]["unsaturated_fat_g"] = None
+        _, day, _, recipes = charts.prepare(payload)
+        after = recipes[0]["after"]
+        self.assertEqual(after["saturated_fat_g"], 17)
+        self.assertEqual(after["unsaturated_fat_g"], 28)
+        self.assertNotIn("saturated_fat_g", after["partial_nutrients"])
+        self.assertIn("unsaturated_fat_g", after["partial_nutrients"])
+        summary = {"totals": payload["totals"], "garmin": payload["garmin"],
+                   "meal": payload["recipes"][0]["calculation"]}
+        bars = charts._shared.prepare(summary)[-1]
+        self.assertEqual([b["total"] for b in bars], [70, 140, 40, 18])
+        self.assertEqual(bars[2]["label"], "Lipídios")
+        self.assertTrue(bars[2]["components"][0]["split"])
+        self.assertFalse(bars[2]["components"][1]["split"])
+        lipid_projection = charts._shared.nutrient_groups(after)[2]
+        self.assertEqual(lipid_projection["total"], 45)
+        self.assertTrue(lipid_projection["partial"])
+
+    def test_grouped_lipids_preserve_unknown_zero_and_partial_sums(self):
+        for saturated, unsaturated, expected, partial in (
+            (40, 60, 100, False), (0, 0, 0, False),
+            (None, 28, 28, True), (0, None, 0, True), (None, None, None, True),
+        ):
+            values = {"saturated_fat_g": saturated, "unsaturated_fat_g": unsaturated}
+            group = charts._shared.nutrient_groups(values)[2]
+            self.assertEqual(group["total"], expected)
+            self.assertEqual(group["partial"], partial)
+            self.assertEqual([c["total"] for c in group["components"]], [saturated, unsaturated])
+        values = {"saturated_fat_g": 12, "unsaturated_fat_g": 28,
+                  "partial_nutrients": ["unsaturated_fat_g"]}
+        self.assertTrue(charts._shared.nutrient_groups(values)[2]["partial"])
+
     def test_display_manifest_embeds_every_existing_chart(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -75,14 +123,14 @@ class ChartDataTests(unittest.TestCase):
         day["partial_nutrients"] = ["protein_g"]
         recipe = payload["recipes"][0]["calculation"]["nutrients"]
         recipe["fiber_g"] = None
-        recipe["fat_g"] = 0
+        recipe["saturated_fat_g"] = 0
         _, _, _, recipes = charts.prepare(payload)
         after = recipes[0]["after"]
         self.assertIsNone(after["fiber_g"])
-        self.assertEqual(after["fat_g"], 40)
-        self.assertNotIn("fat_g", after["partial_nutrients"])
+        self.assertEqual(after["saturated_fat_g"], 12)
+        self.assertNotIn("saturated_fat_g", after["partial_nutrients"])
         self.assertIn("protein_g", after["partial_nutrients"])
-        self.assertEqual(charts.value_label(recipe, "fat_g"), "0,0 g")
+        self.assertEqual(charts.value_label(recipe, "saturated_fat_g"), "0,0 g")
 
     def test_dates_invalid_values_and_unexplained_projection_are_rejected(self):
         for change in (
@@ -93,6 +141,7 @@ class ChartDataTests(unittest.TestCase):
             lambda p: p["totals"]["nutrients"].update(protein_g=float("nan")),
             lambda p: p["recipes"][0]["calculation"]["nutrients"].update(calories_kcal=None),
             lambda p: p["totals"]["nutrients"].update(fiber_g=True),
+            lambda p: p["totals"]["nutrients"].update(partial_nutrients=["invented_nutrient"]),
         ):
             payload = fixture()
             change(payload)
