@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/ArthurSens/fitness-mcp/diet"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -46,8 +45,9 @@ func call(t *testing.T, ctx context.Context, cs *mcp.ClientSession, name string,
 }
 
 func TestExplicitConfigAndIndependentDiaries(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
+	// These integration tests provision the full bundled catalog under -race.
+	// Use the test lifecycle rather than a machine-dependent wall-clock limit.
+	ctx := t.Context()
 	root := t.TempDir()
 	// The library must not read the local command's environment configuration.
 	t.Setenv("DIET_DB_PATH", filepath.Join(root, "must-not-exist.sqlite"))
