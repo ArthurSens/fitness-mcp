@@ -37,7 +37,7 @@ func Start(ctx context.Context, version string) (func(context.Context) error, er
 		}
 	}
 	// Never print exporter errors, which may contain endpoint credentials or bodies.
-	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(error) { fmt.Fprintln(os.Stderr, "telemetry: export failed") }))
+	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) { reportExportError(os.Stderr, err) }))
 	res := resource.NewWithAttributes("", attribute.String("service.name", env("OTEL_SERVICE_NAME", "fitness-mcp")), attribute.String("service.version", version))
 	te, err := otlptracehttp.New(ctx)
 	if err != nil {
@@ -48,8 +48,14 @@ func Start(ctx context.Context, version string) (func(context.Context) error, er
 		_ = te.Shutdown(ctx)
 		return noop, fmt.Errorf("telemetry: cannot initialize metric exporter")
 	}
-	tp := sdktrace.NewTracerProvider(sdktrace.WithResource(res), sdktrace.WithBatcher(te))
-	mp := sdkmetric.NewMeterProvider(sdkmetric.WithResource(res), sdkmetric.WithReader(sdkmetric.NewPeriodicReader(me)))
+	tp := sdktrace.NewTracerProvider(sdktrace.WithResource(res), sdktrace.WithBatcher(traceExporter{te}))
+	mp := sdkmetric.NewMeterProvider(
+		sdkmetric.WithResource(res),
+		sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metricExporter{me})),
+		// SDK self-observability is opt-in via OTEL_GO_X_OBSERVABILITY.
+		// Keep component, HTTP status and error categories; omit endpoint addresses.
+		sdkmetric.WithView(sdkmetric.NewView(sdkmetric.Instrument{Name: "otel.sdk.*"}, sdkmetric.Stream{AttributeFilter: sdkDiagnosticAttribute})),
+	)
 	otel.SetTracerProvider(tp)
 	otel.SetMeterProvider(mp)
 	return func(ctx context.Context) error { return errors.Join(mp.Shutdown(ctx), tp.Shutdown(ctx)) }, nil

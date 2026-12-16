@@ -17,7 +17,7 @@ case "${1:-tunnel}" in
       --health-listen-addr 0.0.0.0:8080 \
       --mcp-command "env -u CONTROL_PLANE_API_KEY -u OPENAI_API_KEY fitness-mcp" >/dev/null
     if [ "$mode" = doctor ]; then
-      exec tunnel-client doctor --profile fitness --profile-dir /tmp/fitness-tunnel --explain
+      exec tunnel-client doctor --profile fitness --profile-dir /tmp/fitness-tunnel --health.listen-addr 127.0.0.1:0 --explain
     fi
     exec tunnel-client run --profile fitness --profile-dir /tmp/fitness-tunnel
     ;;
