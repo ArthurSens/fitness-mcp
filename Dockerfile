@@ -3,11 +3,11 @@ ARG TARGETARCH
 RUN apk add --no-cache ca-certificates curl unzip
 WORKDIR /download
 RUN case "$TARGETARCH" in \
-      amd64) sha=6705617905a007c3985e97833d809d451777ad6288d64d5fcbc08295db644f60 ;; \
-      arm64) sha=cc2a577822ff9496ceca7e4e1d414f6e217f4a3bbd3e2e0a10773b5656f21661 ;; \
+      amd64) sha=efec9415c4a565f569d93cb535782428bf53d0ec9566afbb80a352e8525c192f ;; \
+      arm64) sha=eb2613d8d6dbcfdb6ed1babf9e7cedb031a4294e9ebddeead74b59621a06787a ;; \
       *) echo 'Unsupported architecture' >&2; exit 1 ;; \
     esac && \
-    curl -fsSL --retry 3 "https://github.com/openai/tunnel-client/releases/download/v0.0.22/tunnel-client-v0.0.22-linux-${TARGETARCH}.zip" -o client.zip && \
+    curl -fsSL --retry 3 "https://github.com/openai/tunnel-client/releases/download/v0.0.23/tunnel-client-v0.0.23-linux-${TARGETARCH}.zip" -o client.zip && \
     echo "$sha  client.zip" | sha256sum -c - && unzip client.zip
 
 FROM --platform=$BUILDPLATFORM golang:1.26.5-alpine AS build

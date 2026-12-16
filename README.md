@@ -123,6 +123,7 @@ específicos de cada sinal devem incluir o caminho completo.
 | --- | --- |
 | `FITNESS_OTEL_ENABLED` | Habilita exportação quando `true`; padrão `false` |
 | `OTEL_SDK_DISABLED` | `true` desabilita exportação mesmo se habilitada acima |
+| `OTEL_GO_X_OBSERVABILITY` | `true` habilita métricas experimentais do SDK/exportadores da versão Go fixada |
 | `OTEL_SERVICE_NAME` | Nome do serviço; padrão `fitness-mcp` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | URL base; padrão do SDK `http://localhost:4318` |
 | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | URLs completas; têm prioridade sobre o endpoint geral |
@@ -148,7 +149,12 @@ extraídos de `params._meta`; outros metadados e baggage não são exportados.
 Sem contexto enviado pelo cliente, o servidor inicia um trace próprio.
 
 A exportação ocorre em background, sem escrever em stdout. Falhas de exportação
-produzem mensagens genéricas em stderr e não falham operações MCP. Configuração
+produzem em stderr apenas `signal=metrics|traces|sdk` e uma categoria fixa em
+`error_type` (timeout, DNS, conexão, TLS, EOF, rejeição ou outro), sem a mensagem
+original, e não falham operações MCP. Com `OTEL_GO_X_OBSERVABILITY=true`, as
+métricas `otel.sdk.*` identificam filas, exportadores, status HTTP e falhas; uma
+view remove atributos de endpoint dessas métricas. Os nomes são experimentais
+e acompanham a versão do SDK fixada no `go.mod`. Configuração
 inválida detectada na inicialização gera aviso e mantém o servidor funcionando
 sem telemetria. No encerramento, o flush tem limite total de cinco segundos.
 Login, importação de sessão e `doctor` não inicializam exportação.
