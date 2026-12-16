@@ -95,49 +95,29 @@ O diário alimentar também usa esse volume e funciona sem autenticação Garmin
 Não remova o volume para preservar refeições, sessão e journal de escritas.
 
 Mantenha o Mac ligado, acordado e o Docker ativo. `restart: unless-stopped`
-retoma o serviço quando o Docker volta. A instalação atual é gerenciada pelo
-Compose de `../home-monitoring`, serviço `fitness-mcp`, e usa o volume externo
-configurado nessa stack. Use esse Compose para operações na instalação atual;
-os comandos de `scripts/tunnel.sh` acima atendem à instalação independente.
-Não inicie as duas instalações ao mesmo tempo com o mesmo túnel e diário.
-O Garmin antigo foi parado na migração autorizada abaixo.
+retoma o serviço quando o Docker volta. Não execute duas instalações ao mesmo
+tempo com o mesmo túnel e diário.
 
-### Polling, entrega e exportação de telemetria
+### Diagnóstico do transporte
 
-O Collector de `home-monitoring` faz scrape de `/metrics` a cada 15 segundos,
-pela rede Docker. As métricas recebem `mcp_service=fitness-mcp` e o job
-`home-monitoring/mcp-tunnel`; Pluggy e WhatsApp também são coletados para correlação.
-Nenhuma porta adicional é publicada. `/readyz` é uma decisão de prontidão;
-não comprova polling recente nem entrega de uma resposta.
+O cliente expõe `/metrics` em formato Prometheus. `/readyz` indica prontidão,
+mas não comprova polling recente nem entrega de respostas. Consulte a idade do
+último poll bem-sucedido, erros de polling, filas e respostas finais aceitas.
 
 ```sh
-cd ../home-monitoring
-docker compose exec fitness-mcp tunnel-client --version
-docker compose exec fitness-mcp curl -fsS http://127.0.0.1:8080/health/control-plane
-docker compose exec fitness-mcp curl -fsS http://127.0.0.1:8080/health/dispatcher
-docker compose exec fitness-mcp tunnel-client doctor --profile fitness --profile-dir /tmp/fitness-tunnel --health.listen-addr 127.0.0.1:0 --explain
+bash scripts/tunnel.sh exec fitness tunnel-client --version
+bash scripts/tunnel.sh exec fitness curl -fsS http://127.0.0.1:8080/health/control-plane
+bash scripts/tunnel.sh exec fitness curl -fsS http://127.0.0.1:8080/health/dispatcher
+bash scripts/tunnel.sh exec fitness tunnel-client doctor --profile fitness --profile-dir /tmp/fitness-tunnel --health.listen-addr 127.0.0.1:0 --explain
 ```
 
-O `doctor` usa uma porta efêmera para não confundir o listener ativo com um
-conflito de configuração. Na 0.0.23 o painel `/ui` é desabilitado por padrão;
-os endpoints de saúde e métricas continuam disponíveis. `/health/*` deve ser
-consultado por loopback dentro do container.
+O `doctor` usa uma porta efêmera para não conflitar com o listener ativo.
+Na 0.0.23 o painel `/ui` é desabilitado por padrão; saúde e métricas continuam
+disponíveis. Consulte `/health/*` por loopback dentro do container.
 
-Consulte `commands_poll_last_successful_timestamp_seconds`,
-`commands_poll_errors_total`, `commands_queue_length` e
-`dispatcher_worker_pool_occupancy`. O histograma
-`command_end_to_end_latency_milliseconds` com `latency_type=poll_to_response`
-conta uma resposta/ack final aceito pelo serviço de túnel, inclusive respostas
-de erro; `tunnel_service_status` distingue o resultado do transporte local.
-Uploads em `http_client_request_duration_seconds` incluem progresso e resposta
-final e não devem ser contados como execuções de ferramenta.
-
-Alertas são mantidos em `home-monitoring/terraform/grafana/mcp_transport_alerts.tf`
-e avaliados no Grafana Cloud. Uma resposta não entregue pode corresponder a uma
-escrita já concluída: preserve idempotência e reconcilie o diário antes de repetir.
-O Fitness também habilita a auto-observabilidade OTLP do SDK e registra apenas
-sinal/categoria de falha em stderr; falhas de telemetria não falham chamadas MCP.
-Mensagens históricas genéricas não permitem reconstruir o erro original.
+Uma resposta não entregue pode corresponder a uma escrita já concluída.
+Preserve a idempotência e confira o diário antes de repetir. Falhas de telemetria
+não falham operações MCP; seus diagnósticos registram apenas sinal e categoria.
 
 ## Teste pela OpenAI
 
@@ -167,7 +147,7 @@ Nenhuma escrita ou consulta de saúde autenticada foi feita nesse teste inicial.
 ### Verificação autenticada em 06/12/2026
 
 O login novo recebeu HTTP 429. Com autorização explícita do operador, o container
-`home-monitoring-garmin-mcp-1` foi parado e sua sessão DI foi convertida por stdin
+o container Garmin anterior foi parado e sua sessão DI foi convertida por stdin
 para o volume privado do Fitness. O arquivo original foi preservado; nenhum token
 foi impresso ou incluído no repositório. Mantenha o container antigo parado para
 evitar renovação concorrente da mesma sessão.
