@@ -62,7 +62,7 @@ func reportExportError(w io.Writer, err error) {
 	}
 	// Only fixed identifiers are printed. Never format err, which can contain
 	// URLs, credentials, response bodies, or collector rejection messages.
-	fmt.Fprintf(w, "telemetry: export failed signal=%s error_type=%s\n", signal, exportErrorKind(err))
+	_, _ = fmt.Fprintf(w, "telemetry: export failed signal=%s error_type=%s\n", signal, exportErrorKind(err))
 }
 
 func exportErrorKind(err error) string {
