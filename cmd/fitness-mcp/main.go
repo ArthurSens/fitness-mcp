@@ -15,7 +15,7 @@ import (
 	_ "time/tzdata"
 
 	"github.com/ArthurSens/fitness-mcp/diet"
-	"github.com/ArthurSens/fitness-mcp/internal/garmin"
+	"github.com/ArthurSens/fitness-mcp/garmin"
 	"github.com/ArthurSens/fitness-mcp/internal/mcpserver"
 	"github.com/ArthurSens/fitness-mcp/internal/telemetry"
 	gc "github.com/barnes-c/go-garminconnect/garminconnect"

@@ -106,8 +106,10 @@ func privateDiary(db *store.Store, loc *time.Location) *Diary {
 // RegisterTools binds the 15 existing diet_ tools to this diary. It does not
 // register Garmin, connection_status, middleware, or a transport. Register once
 // per server, before serving requests. The caller must keep the diary open.
-func (d *Diary) RegisterTools(server *mcp.Server) {
-	tools.Register(server, d.service)
+// Optional observers receive definitions and scope metadata during registration;
+// they must not mutate definitions.
+func (d *Diary) RegisterTools(server *mcp.Server, observers ...func(*mcp.Tool)) {
+	tools.Register(server, d.service, observers...)
 }
 
 // Ping checks the diary's SQLite connection.

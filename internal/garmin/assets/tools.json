@@ -1,6 +1,7 @@
 [
   {
     "name": "get_sleep",
+    "scope": "garmin:read",
     "description": "Sono por datas inclusivas: estágios, horários e métricas disponíveis.",
     "schema": {
       "additionalProperties": false,
@@ -33,6 +34,7 @@
   },
   {
     "name": "get_daily_activity",
+    "scope": "garmin:read",
     "description": "Atividade diária, passos e calorias ativas/de repouso; valores originais Garmin.",
     "schema": {
       "additionalProperties": false,
@@ -65,6 +67,7 @@
   },
   {
     "name": "get_recovery",
+    "scope": "garmin:read",
     "description": "Recuperação: prontidão, status/carga, balanço de carga, HRV e Body Battery por dia.",
     "schema": {
       "additionalProperties": false,
@@ -97,6 +100,7 @@
   },
   {
     "name": "list_activities",
+    "scope": "garmin:read",
     "description": "Atividades realizadas por datas inclusivas; siga next_offset.",
     "schema": {
       "additionalProperties": false,
@@ -149,6 +153,7 @@
   },
   {
     "name": "get_activity",
+    "scope": "garmin:read",
     "description": "Resumo, séries de dados, voltas ou séries de exercícios da atividade.",
     "schema": {
       "additionalProperties": false,
@@ -179,6 +184,7 @@
   },
   {
     "name": "get_body_measurements",
+    "scope": "garmin:read",
     "description": "Peso e composição corporal registrados. Preserva IDs/versões para exclusão.",
     "schema": {
       "additionalProperties": false,
@@ -211,6 +217,7 @@
   },
   {
     "name": "list_workouts",
+    "scope": "garmin:read",
     "description": "Treinos prescritos salvos no Garmin Connect; siga next_offset.",
     "schema": {
       "additionalProperties": false,
@@ -235,6 +242,7 @@
   },
   {
     "name": "get_workout",
+    "scope": "garmin:read",
     "description": "Payload completo de um treino prescrito por workout_id.",
     "schema": {
       "additionalProperties": false,
@@ -254,6 +262,7 @@
   },
   {
     "name": "get_workout_types",
+    "scope": "garmin:read",
     "description": "Tipos, condições e alvos Garmin para montar payloads de treino.",
     "schema": {
       "additionalProperties": false,
@@ -264,6 +273,7 @@
   },
   {
     "name": "search_exercises",
+    "scope": "garmin:read",
     "description": "Busca no catálogo por nome em inglês/categoria; retorna category e exercise. No payload use category e exerciseName=exercise. Não traduz nem escolhe exercícios.",
     "schema": {
       "additionalProperties": false,
@@ -297,6 +307,7 @@
   },
   {
     "name": "list_scheduled_workouts",
+    "scope": "garmin:read",
     "description": "Treinos agendados no calendário, incluindo schedule IDs.",
     "schema": {
       "additionalProperties": false,
@@ -329,6 +340,7 @@
   },
   {
     "name": "create_workout",
+    "scope": "garmin:write",
     "description": "Cria um treino com payload nativo Garmin e agenda se scheduled_date for informada. Escrita direta, sem confirmação. Não adapta a prescrição. Use idempotency_key única por operação; retries usam a mesma chave e argumentos. Criação/agendamento não são atômicos. Não garante sincronização com relógio. Não repita com nova chave após resultado incerto.",
     "schema": {
       "additionalProperties": false,
@@ -370,6 +382,7 @@
   },
   {
     "name": "delete_workout",
+    "scope": "garmin:write",
     "description": "Exclui definitivamente um treino salvo por workout_id, sem confirmação. Não exclui atividade realizada; para retirar um agendamento use garmin_delete_scheduled_workout.",
     "schema": {
       "additionalProperties": false,
@@ -397,6 +410,7 @@
   },
   {
     "name": "delete_scheduled_workout",
+    "scope": "garmin:write",
     "description": "Remove uma ocorrência do calendário por schedule_id, preservando o treino salvo.",
     "schema": {
       "additionalProperties": false,
@@ -424,6 +438,7 @@
   },
   {
     "name": "record_body_measurement",
+    "scope": "garmin:write",
     "description": "Registra peso (kg) e composição corporal opcional no Garmin Connect. Percentuais são 0–100, massas em kg; occurred_at exige fuso. Não estima campos ausentes. Use a mesma chave e argumentos em retries. Composição corporal usa importação FIT; consulte garmin_get_body_measurements para IDs/versões.",
     "schema": {
       "additionalProperties": false,
@@ -542,6 +557,7 @@
   },
   {
     "name": "delete_body_measurement",
+    "scope": "garmin:write",
     "description": "Exclui medida corporal por weight_id (versão/PK Garmin) e data do registro. Sem confirmação; não exclui todas as medidas do dia.",
     "schema": {
       "additionalProperties": false,

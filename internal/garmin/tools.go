@@ -13,10 +13,10 @@ import (
 //go:embed assets/tools.json
 var toolsJSON []byte
 
-func Register(server *mcp.Server, s *Service) error {
+func Register(server *mcp.Server, s *Service, observers ...func(*mcp.Tool)) error {
 	var entries []struct {
-		Name, Description string
-		Schema            json.RawMessage
+		Name, Description, Scope string
+		Schema                   json.RawMessage
 	}
 	if err := json.Unmarshal(toolsJSON, &entries); err != nil {
 		return err
@@ -30,9 +30,16 @@ func Register(server *mcp.Server, s *Service) error {
 		if err != nil {
 			return fmt.Errorf("schema %s: %w", entry.Name, err)
 		}
-		write := strings.HasPrefix(entry.Name, "create_") || strings.HasPrefix(entry.Name, "delete_") || strings.HasPrefix(entry.Name, "record_")
+		if entry.Scope != "garmin:read" && entry.Scope != "garmin:write" {
+			return fmt.Errorf("scope ausente ou inválido para %s", entry.Name)
+		}
+		write := entry.Scope == "garmin:write"
 		destructive := strings.HasPrefix(entry.Name, "delete_")
-		server.AddTool(&mcp.Tool{Name: "garmin_" + entry.Name, Description: entry.Description, InputSchema: entry.Schema, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: !write, DestructiveHint: &destructive, IdempotentHint: true}}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		tool := &mcp.Tool{Name: "garmin_" + entry.Name, Meta: mcp.Meta{"fitness.required_scope": entry.Scope}, Description: entry.Description, InputSchema: entry.Schema, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: !write, DestructiveHint: &destructive, IdempotentHint: true}}
+		for _, observe := range observers {
+			observe(tool)
+		}
+		server.AddTool(tool, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			raw := req.Params.Arguments
 			if len(raw) == 0 {
 				raw = json.RawMessage(`{}`)
