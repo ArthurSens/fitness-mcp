@@ -1,9 +1,11 @@
 package garmin
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	gc "github.com/barnes-c/go-garminconnect/garminconnect"
+	"net"
 )
 
 type Error struct {
@@ -24,6 +26,10 @@ func statusCode(err error) int {
 	if errors.As(err, &a) {
 		return a.StatusCode
 	}
+	var network net.Error
+	if errors.As(err, &network) || errors.Is(err, context.Canceled) {
+		return 0
+	}
 	if errors.Is(err, gc.ErrUnauthorized) {
 		return 401
 	}
@@ -37,10 +43,20 @@ func SafeError(err error) *Error {
 	if errors.As(err, &own) {
 		return own
 	}
+	if errors.Is(err, gc.ErrMFARequired) {
+		return failure("mfa_unsupported", "Infelizmente ainda não suportamos MFA. Por favor, entre em contato com o time do MyFitness.")
+	}
+	if errors.Is(err, gc.ErrCaptchaRequired) {
+		return failure("captcha_required", "O Garmin solicitou uma verificação adicional. Tente conectar novamente mais tarde.")
+	}
+	var api *gc.APIError
+	if errors.As(err, &api) && api.StatusCode == 400 && api.Path == "https://diauth.garmin.com/di-oauth2-service/oauth/token" {
+		return failure("needs_login", "Conecte ou reconecte o Garmin na página da sua conta.")
+	}
 	status := statusCode(err)
 	switch status {
 	case 401:
-		return failure("needs_login", "Execute fitness-mcp garmin login localmente.")
+		return failure("needs_login", "Reconecte sua conta Garmin. No servidor local, execute fitness-mcp garmin login.")
 	case 429:
 		message := "Garmin limitou as chamadas (HTTP 429). Não repita o login em sequência."
 		var api *gc.APIError

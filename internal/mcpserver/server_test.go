@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/ArthurSens/fitness-mcp/diet"
-	"github.com/ArthurSens/fitness-mcp/internal/garmin"
+	"github.com/ArthurSens/fitness-mcp/garmin"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"path/filepath"
 	"strings"

@@ -3,7 +3,7 @@ package mcpserver
 import (
 	"context"
 	"github.com/ArthurSens/fitness-mcp/diet"
-	"github.com/ArthurSens/fitness-mcp/internal/garmin"
+	"github.com/ArthurSens/fitness-mcp/garmin"
 	"github.com/ArthurSens/fitness-mcp/internal/telemetry"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.opentelemetry.io/otel"

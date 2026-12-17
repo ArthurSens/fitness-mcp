@@ -17,12 +17,18 @@ type SearchInput struct {
 	Limit int    `json:"limit,omitempty"`
 }
 
-func Register(server *mcp.Server, s *service.Service) {
+func Register(server *mcp.Server, s *service.Service, observers ...func(*mcp.Tool)) {
+	notify := func(tool *mcp.Tool) *mcp.Tool {
+		for _, observe := range observers {
+			observe(tool)
+		}
+		return tool
+	}
 	read := func(name, desc string) *mcp.Tool {
-		return &mcp.Tool{Name: name, Description: desc, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true}}
+		return notify(&mcp.Tool{Name: name, Description: desc, Meta: mcp.Meta{"fitness.required_scope": "diet:read"}, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true}})
 	}
 	write := func(name, desc string, destructive bool) *mcp.Tool {
-		return &mcp.Tool{Name: name, Description: desc, Annotations: &mcp.ToolAnnotations{DestructiveHint: &destructive, IdempotentHint: true}}
+		return notify(&mcp.Tool{Name: name, Description: desc, Meta: mcp.Meta{"fitness.required_scope": "diet:write"}, Annotations: &mcp.ToolAnnotations{DestructiveHint: &destructive, IdempotentHint: true}})
 	}
 	mcp.AddTool(server, read("diet_get_goals", "Consulta metas vigentes em date (hoje por padrão), origem, unidades nas chaves, fuso e versões. Sem metas retorna goals vazio. version é a revisão global para expected_version; plan_version identifica o conjunto vigente. Não calcula progresso nem consulta Garmin. Regras daily são valores diários; per_kg exigem peso de garmin_get_body_measurements: use a pesagem mais recente até a data consultada, respeite unidades e informe peso/data/origem. Sem peso mantenha fórmula e valor diário indisponível, nunca zero."), func(ctx context.Context, _ *mcp.CallToolRequest, in service.GoalsGetInput) (*mcp.CallToolResult, store.Goals, error) {
 		out, err := s.GetGoals(ctx, in)

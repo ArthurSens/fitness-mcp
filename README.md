@@ -451,3 +451,39 @@ Fitness Cloud e sua lista de permissões não são alterados nesta entrega.
 Metas `fat_g` referem-se à soma de saturados e insaturados usada na apresentação
 atual. Essa chave existe somente nas metas; não reintroduz um total no catálogo.
 Se uma classe estiver ausente ou parcial, a comparação com lipídios também é parcial.
+
+## Biblioteca Garmin para outros servidores Go
+
+O pacote público `github.com/ArthurSens/fitness-mcp/garmin` expõe as mesmas
+ferramentas `garmin_` usadas pelo CLI. O CLI também consome essa fachada. A Barnes
+continua fixada em v1.1.2. O host escolhe transporte, identidade, diretórios, fuso,
+autorização e proteção dos tokens; a biblioteca não lê configuração do CLI.
+
+`garmin.Register(server, service, observers...)` registra todas as ferramentas.
+Cada definição inclui `Meta["fitness.required_scope"]` com `garmin:read` ou
+`garmin:write`; os observadores opcionais recebem essas definições no registro,
+sem precisar duplicar nomes no host. `diet.Diary.RegisterTools` oferece o mesmo contrato
+com `diet:read`/`diet:write`. Observadores não devem modificar as definições.
+
+Para armazenamento externo, configure `Service.Sessions` com um `SessionStore`
+(`Load`/`Save` do JSON de tokens Barnes). Isso desabilita o cache plaintext de
+tokens no disco: carregamento, renovação e exportação ocorrem em memória.
+`DataDir` continua obrigatório para lock e diário técnico; `Location` deve ser
+um fuso válido. Cada conta do host precisa de um diretório privado independente.
+O host serializa `garmin.Login`, desconexão e ferramentas usando o mesmo
+`garmin.Lock(ctx, DataDir)`; `Service.Execute` já adquire esse lock internamente.
+Não envolva `Execute` novamente no mesmo lock.
+
+`garmin.Login(ctx, email, password, store)` faz login sem MFA, verifica perfil e
+salva tokens apenas após sucesso; retorna a identidade Garmin. Não persiste senha.
+Para substituir também metadados de identidade atomicamente, o host pode capturar
+os tokens em memória e persistir um envelope cifrado depois do retorno. MFA retorna
+`mfa_unsupported` com orientação de contato com o time do MyFitness; CAPTCHA não
+é automatizado. O CLI interativo existente mantém seu suporte a MFA.
+
+No modo `Sessions`, o diário de escritas é separado também por hash da identidade
+Garmin verificada, preservando replay após reconexão e isolando troca de conta.
+Ele conserva fingerprints e o estado técnico necessário à idempotência, sem salvar
+os payloads completos de treino ou as consultas de saúde. `SessionError`, opcional,
+notifica o host de falhas sob o lock para sinalizar reconexão. O host deve proteger
+os tokens e nunca registrar argumentos de login nem resultados pessoais.

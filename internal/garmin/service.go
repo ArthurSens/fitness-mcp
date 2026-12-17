@@ -2,10 +2,13 @@ package garmin
 
 import (
 	"context"
+	"crypto/sha256"
 	_ "embed"
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -18,8 +21,13 @@ var exerciseJSON []byte
 
 type Service struct {
 	DataDir, TokenFile string
-	Location           *time.Location
-	Open               func(context.Context, string) (Backend, error)
+	// Sessions optionally replaces plaintext token files. Calls hold the per-service lock.
+	Sessions     SessionStore
+	SessionError func(error)
+	// Timeout optionally bounds one complete call, including lock acquisition.
+	Timeout  time.Duration
+	Location *time.Location
+	Open     func(context.Context, string) (Backend, error)
 }
 
 type Input struct {
@@ -151,7 +159,12 @@ func (s *Service) validate(name string, in *Input) error {
 	return nil
 }
 
-func (s *Service) Execute(ctx context.Context, name string, args json.RawMessage) (any, error) {
+func (s *Service) Execute(ctx context.Context, name string, args json.RawMessage) (result any, resultErr error) {
+	if s.Timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, s.Timeout)
+		defer cancel()
+	}
 	var in Input
 	if json.Unmarshal(args, &in) != nil {
 		return nil, invalid("argumentos")
@@ -186,13 +199,31 @@ func (s *Service) Execute(ctx context.Context, name string, args json.RawMessage
 		return nil, err
 	}
 	defer unlock()
+	if s.SessionError != nil {
+		defer func() {
+			if resultErr != nil {
+				s.SessionError(resultErr)
+			}
+		}()
+	}
 	open := s.Open
 	if open == nil {
 		open = OpenBackend
+		if s.Sessions != nil {
+			open = func(ctx context.Context, _ string) (Backend, error) { return openStoredBackend(ctx, s.Sessions) }
+		}
 	}
 	b, err := open(ctx, s.TokenFile)
 	if err != nil {
 		return nil, err
+	}
+	if live, ok := b.(*liveBackend); ok && live.sessions != nil {
+		defer func() {
+			if err := live.persist(); err != nil {
+				result = nil
+				resultErr = err
+			}
+		}()
 	}
 	switch name {
 	case "get_sleep", "get_daily_activity", "get_recovery":
@@ -334,7 +365,18 @@ func (s *Service) daily(ctx context.Context, b Backend, name string, in Input) (
 }
 
 func (s *Service) mutate(ctx context.Context, b Backend, name string, in Input) (any, error) {
-	j, err := openJournal(ctx, s.DataDir, in.Key, name, in)
+	dir := s.DataDir
+	if s.Sessions != nil {
+		live, ok := b.(*liveBackend)
+		if !ok || live.DisplayName() == "" {
+			return nil, failure("needs_login", "Reconecte o Garmin na página da sua conta.")
+		}
+		dir = filepath.Join(dir, "operations", fmt.Sprintf("%x", sha256.Sum256([]byte(live.DisplayName()))))
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			return nil, err
+		}
+	}
+	j, err := openJournal(ctx, dir, in.Key, name, in)
 	if err != nil {
 		return nil, err
 	}

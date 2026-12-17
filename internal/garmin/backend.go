@@ -35,6 +35,7 @@ type liveBackend struct {
 	tokenFile string
 	http      *http.Client
 	baseURL   string
+	sessions  SessionStore
 }
 
 func HTTPClient() *http.Client {
@@ -68,22 +69,38 @@ func (b *liveBackend) Read(ctx context.Context, path string, query url.Values) (
 		data, readErr := io.ReadAll(io.LimitReader(resp.Body, 16*1024*1024+1))
 		_ = resp.Body.Close()
 		if resp.StatusCode == 401 && attempt == 0 {
-			// Ask Barnes to rotate the DI refresh token; never implement the OAuth flow here.
-			token, err := b.TokenJSON()
-			if err != nil {
-				return nil, err
+			if b.sessions != nil {
+				// Barnes refreshes on a profile 401; this path never submits
+				// an empty-password SSO login. Preserve rotation on errors.
+				_, err := b.UserProfile(ctx)
+				if saveErr := b.persist(); saveErr != nil {
+					return nil, saveErr
+				}
+				if err != nil {
+					return nil, err
+				}
+			} else {
+				// Ask Barnes to rotate the DI refresh token; never implement the OAuth flow here.
+				token, err := b.TokenJSON()
+				if err != nil {
+					return nil, err
+				}
+				var expired map[string]any
+				if json.Unmarshal(token, &expired) != nil {
+					return nil, failure("needs_login", "Sessão Garmin inválida.")
+				}
+				expired["expires_at"] = time.Unix(0, 0).UTC().Format(time.RFC3339)
+				token, _ = json.Marshal(expired)
+				refreshed := gc.NewClient(b.tokenFile, gc.WithTokenJSON(token))
+				err = refreshed.Login(ctx, "", "")
+				b.Client = refreshed
+				if saveErr := b.persist(); saveErr != nil {
+					return nil, saveErr
+				}
+				if err != nil {
+					return nil, err
+				}
 			}
-			var expired map[string]any
-			if json.Unmarshal(token, &expired) != nil {
-				return nil, failure("needs_login", "Sessão Garmin inválida.")
-			}
-			expired["expires_at"] = time.Unix(0, 0).UTC().Format(time.RFC3339)
-			token, _ = json.Marshal(expired)
-			refreshed := gc.NewClient(b.tokenFile, gc.WithTokenJSON(token))
-			if err = refreshed.Login(ctx, "", ""); err != nil {
-				return nil, err
-			}
-			b.Client = refreshed
 			continue
 		}
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
