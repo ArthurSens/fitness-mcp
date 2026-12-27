@@ -27,14 +27,24 @@ provisionamento deve investigar e reparar esse estado; a biblioteca não apaga
 arquivos automaticamente. Criação, cadastro de contas e autorização são tarefas
 separadas: não há identidade ou seleção de conta dentro da biblioteca.
 
-## Evolução das metas
+## Evolução do schema
 
-A abertura de um banco privado válido no schema 2 acrescenta somente as tabelas
-de metas e seu diário de idempotência, em transação, atualizando para schema 3.
-Catálogo, snapshots, inventários, refeições e suas chaves são preservados.
+A abertura de um banco privado válido nos schemas 2 ou 3 migra para schema 4
+em uma única transação. O schema 2 recebe as tabelas de metas e seu diário de
+idempotência. Em ambos os casos, a coluna `expires_on` é removida do inventário.
+Alimentos, disponibilidade, versões, datas de atualização, catálogo, snapshots,
+metas e refeições são preservados, sem nova carga da referência.
+
+As chaves, hashes e resultados históricos de idempotência são mantidos. Replays
+não expõem o campo removido nem reaplicam ações antigas. Chaves de operações
+antigas que incluíam validade continuam reservadas; omitir o campo em uma nova
+requisição muda o conteúdo e resulta em conflito. Use uma chave nova para uma
+nova alteração de disponibilidade.
+
 Bancos incompletos, schemas anteriores ou incompatíveis são recusados. Ausência
-das tabelas de metas em schema 3 é dano, não autorização para recriá-las vazias.
-Servidores antigos recusam o schema 3; preserve um backup antes de atualizar.
+das tabelas de metas nos schemas 3 ou 4 é dano, não autorização para recriá-las
+vazias. Servidores antigos recusam o schema 4; preserve um backup antes de
+atualizar, inclusive para restaurar datas de validade ou voltar à versão anterior.
 
 ## Backup e restauração
 

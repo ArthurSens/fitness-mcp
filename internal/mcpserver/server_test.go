@@ -53,6 +53,12 @@ func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
 				t.Fatalf("missing read-only hint: %s", tool.Name)
 			}
 		}
+		if tool.Name == "diet_update_inventory" || tool.Name == "diet_list_inventory" {
+			raw, err := json.Marshal(tool)
+			if err != nil || strings.Contains(string(raw), "expires_on") {
+				t.Fatalf("inventory tool still advertises expiry: %s %v", raw, err)
+			}
+		}
 		if tool.InputSchema == nil {
 			t.Fatal("missing schema")
 		}
@@ -133,26 +139,16 @@ func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
 		t.Fatal("old retry resurrected inventory")
 	}
 
-	// Exercise date/null/omission through MCP schema validation and JSON decoding.
-	for i, value := range []any{"2000-01-01", "omitted", nil} {
-		expiryArgs := map[string]any{"idempotency_key": fmt.Sprintf("expiry-%d", i), "action": "add", "name": "Alimento de teste"}
-		want := value
-		if value != "omitted" {
-			expiryArgs["expires_on"] = value
-		} else {
-			want = "2000-01-01"
-		}
-		result := call("diet_update_inventory", expiryArgs, false)
-		if result["item"].(map[string]any)["expires_on"] != want {
-			t.Fatalf("expiry update: %v", result)
-		}
-		listed := call("diet_list_inventory", map[string]any{}, false)
-		if listed["items"].([]any)[0].(map[string]any)["expires_on"] != want {
-			t.Fatalf("expiry list: %v", listed)
-		}
+	// The removed field is rejected by the published MCP input schema.
+	call("diet_update_inventory", map[string]any{"idempotency_key": "legacy-expiry", "action": "add", "name": "Alimento de teste", "expires_on": "2028-02-29"}, true)
+	result := call("diet_update_inventory", map[string]any{"idempotency_key": "inventory-readd", "action": "add", "name": "Alimento de teste"}, false)
+	if _, ok := result["item"].(map[string]any)["expires_on"]; ok {
+		t.Fatal("inventory update exposed expiry")
 	}
-	call("diet_update_inventory", map[string]any{"idempotency_key": "bad-expiry", "action": "add", "name": "Alimento de teste", "expires_on": "2026-02-30"}, true)
-	call("diet_update_inventory", map[string]any{"idempotency_key": "wrong-expiry-type", "action": "add", "name": "Alimento de teste", "expires_on": 123}, true)
+	stock = call("diet_list_inventory", map[string]any{}, false)
+	if _, ok := stock["items"].([]any)[0].(map[string]any)["expires_on"]; ok {
+		t.Fatal("inventory list exposed expiry")
+	}
 
 	saved := meal["meal"].(map[string]any)
 	if saved["nutrients"].(map[string]any)["calories_kcal"] != float64(300) {
