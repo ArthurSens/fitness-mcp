@@ -260,8 +260,8 @@ Veja [configuração, autenticação Garmin no container e teste no ChatGPT](doc
 | Ferramenta | Função |
 | --- | --- |
 | `connection_status` | Estado local do SQLite, catálogo e presença da sessão Garmin |
-| `diet_list_inventory` | Lista alimentos disponíveis, com validade opcional, paginação e última atualização |
-| `diet_update_inventory` | Marca presença (`add`) ou ausência (`remove`) por nome, com chave idempotente |
+| `diet_list_inventory` | Lista alimentos disponíveis, com paginação e última atualização |
+| `diet_update_inventory` | Inclui (`add`) ou exclui (`remove`) o registro por nome, com chave idempotente |
 | `diet_list_kitchen_equipment` | Lista utensílios e eletrodomésticos disponíveis em uma cozinha, com descrição opcional e paginação |
 | `diet_update_kitchen_equipment` | Cadastra, descreve ou remove disponibilidade por declaração explícita, com chave idempotente |
 | `diet_get_goals` / `diet_update_goals` | Consulta e define metas opcionais fixas ou por kg, com vigência e histórico |
@@ -323,19 +323,20 @@ fonte nutricional. As tabelas mostram a soma em uma coluna “Lipídios”; grá
 com segmentos em dois tons próximos de amarelo;
 critérios de sugestões continuam os mesmos.
 
-O inventário guarda presença e validade opcional por alimento, incluindo sobras,
-preparos, óleos e temperos; não controla quantidades e não sofre baixa ao registrar
-refeições. Só declarações explícitas de disponibilidade/compra, validade ou de que
-um alimento acabou devem alterá-lo.
-`diet_update_inventory` recebe `idempotency_key`, `action` (`add`/`remove`), `name`
-e, opcionalmente, `expires_on` (data válida `YYYY-MM-DD`). Uma data substitui a
-anterior; omitir preserva enquanto o item continua disponível; `null` apaga.
-Ao readicionar um item removido sem informar data, a validade fica desconhecida.
-`diet_list_inventory` e o resultado da atualização retornam `expires_on` como data
-ou `null`. Datas passadas são aceitas e itens vencidos continuam disponíveis.
-A skill de receitas considera a validade para reduzir desperdício como critério
-complementar à alimentação balanceada, ingestão e gasto do dia. Pode usar alimentos
-vencidos, informando quais são e há quantos dias venceram.
+O inventário guarda somente presença por alimento, incluindo sobras, preparos,
+óleos e temperos; não controla quantidades e não sofre baixa ao registrar refeições.
+Só declarações explícitas de disponibilidade/compra ou de que um alimento acabou
+devem alterá-lo. `diet_update_inventory` recebe `idempotency_key`, `action`
+(`add`/`remove`) e `name`. A existência do registro representa presença: `remove`
+executa `DELETE`, sem manter alimento indisponível ou campo `available`.
+A listagem e o resultado de `add` retornam nome, versão e última atualização,
+sem validade. `remove` retorna `item: null`, inclusive quando o nome já está ausente.
+Uma nova inclusão após exclusão cria um registro com versão 1.
+Bancos existentes são migrados automaticamente para o schema 4 ao abrir,
+excluindo os antigos registros indisponíveis e removendo as colunas `available`
+e `expires_on`. Os alimentos presentes e o histórico de operações são preservados.
+As chaves antigas continuam reservadas: operações que incluíam
+validade não devem ser reenviadas com conteúdo diferente usando a mesma chave.
 Nomes normalizam caixa, acentos e espaços, sem unir marcas ou preparos diferentes.
 Um retry retorna o resultado original sem desfazer alterações posteriores; consulte
 `diet_list_inventory` para o estado atual e siga `next_offset` até null.
@@ -429,8 +430,8 @@ São aceitos todos os nutrientes do diário. `daily` usa a unidade da chave por 
 `maximum` ou `range` (value inferior e max_value superior). Valores devem ser
 finitos e não negativos. Metas de lipídios não criam metas para suas frações.
 
-Bancos privados válidos no schema 2 recebem uma migração aditiva e transacional
-para schema 3, com histórico de conjuntos, sem alterar catálogo ou refeições. Cada conjunto vale até a
+Bancos privados válidos no schema 2 recebem as tabelas de metas durante a migração
+transacional para schema 4, sem alterar catálogo ou refeições. Cada conjunto vale até a
 próxima data de vigência; mesma data usa a revisão mais recente. `version` é a
 revisão global para controle de concorrência; `plan_version` identifica o conjunto
 vigente na data consultada. Replay devolve a resposta original sem reaplicar ações.

@@ -34,7 +34,7 @@ func TestOptionalNutrientsPreserveExistingPrivateJSONAndHashes(t *testing.T) {
 		}
 	}
 	// Simulate the previous private schema, retaining all existing diary data.
-	if _, err := s.db.Exec(`DROP TABLE goal_plans; DROP TABLE goal_requests; UPDATE schema_version SET version=2`); err != nil {
+	if _, err := s.db.Exec(`ALTER TABLE inventory ADD COLUMN available INTEGER NOT NULL DEFAULT 1; ALTER TABLE inventory ADD COLUMN expires_on TEXT; DROP TABLE goal_plans; DROP TABLE goal_requests; UPDATE schema_version SET version=2`); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Close(); err != nil {
