@@ -261,7 +261,7 @@ Veja [configuração, autenticação Garmin no container e teste no ChatGPT](doc
 | --- | --- |
 | `connection_status` | Estado local do SQLite, catálogo e presença da sessão Garmin |
 | `diet_list_inventory` | Lista alimentos disponíveis, com paginação e última atualização |
-| `diet_update_inventory` | Marca presença (`add`) ou ausência (`remove`) por nome, com chave idempotente |
+| `diet_update_inventory` | Inclui (`add`) ou exclui (`remove`) o registro por nome, com chave idempotente |
 | `diet_list_kitchen_equipment` | Lista utensílios e eletrodomésticos disponíveis em uma cozinha, com descrição opcional e paginação |
 | `diet_update_kitchen_equipment` | Cadastra, descreve ou remove disponibilidade por declaração explícita, com chave idempotente |
 | `diet_get_goals` / `diet_update_goals` | Consulta e define metas opcionais fixas ou por kg, com vigência e histórico |
@@ -327,11 +327,15 @@ O inventário guarda somente presença por alimento, incluindo sobras, preparos,
 óleos e temperos; não controla quantidades e não sofre baixa ao registrar refeições.
 Só declarações explícitas de disponibilidade/compra ou de que um alimento acabou
 devem alterá-lo. `diet_update_inventory` recebe `idempotency_key`, `action`
-(`add`/`remove`) e `name`. A listagem e o resultado da atualização retornam nome,
-disponibilidade, versão e última atualização, sem validade.
+(`add`/`remove`) e `name`. A existência do registro representa presença: `remove`
+executa `DELETE`, sem manter alimento indisponível ou campo `available`.
+A listagem e o resultado de `add` retornam nome, versão e última atualização,
+sem validade. `remove` retorna `item: null`, inclusive quando o nome já está ausente.
+Uma nova inclusão após exclusão cria um registro com versão 1.
 Bancos existentes são migrados automaticamente para o schema 4 ao abrir,
-removendo a coluna de validade e preservando alimentos, disponibilidade e histórico
-de operações. As chaves antigas continuam reservadas: operações que incluíam
+excluindo os antigos registros indisponíveis e removendo as colunas `available`
+e `expires_on`. Os alimentos presentes e o histórico de operações são preservados.
+As chaves antigas continuam reservadas: operações que incluíam
 validade não devem ser reenviadas com conteúdo diferente usando a mesma chave.
 Nomes normalizam caixa, acentos e espaços, sem unir marcas ou preparos diferentes.
 Um retry retorna o resultado original sem desfazer alterações posteriores; consulte

@@ -86,7 +86,10 @@ func TestInventoryPresencePaginationPersistenceAndReplay(t *testing.T) {
 	if err != nil || len(next.Items) != 2 || next.NextOffset != nil {
 		t.Fatalf("next: %+v %v", next, err)
 	}
-	set("finished-rice", "remove", "arroz cozido")
+	removed := set("finished-rice", "remove", "arroz cozido")
+	if removed.Item != nil {
+		t.Fatalf("removal returned an inventory item: %+v", removed)
+	}
 	replay := set("buy-rice", "add", "ARROZ cozido")
 	if !replay.Replayed || !reflect.DeepEqual(first.Item, replay.Item) {
 		t.Fatalf("replay: %+v", replay)
@@ -111,12 +114,21 @@ func TestInventoryPresencePaginationPersistenceAndReplay(t *testing.T) {
 		}
 	}
 	added := set("buy-rice-new", "add", "arroz cozido")
-	if !added.Item.Available || added.Item.Version != 4 || added.Item.UpdatedAt == "" {
+	if added.Item == nil || added.Item.Version != 1 || added.Item.UpdatedAt == "" {
 		t.Fatalf("re-add: %+v", added)
 	}
 	set("accent", "add", "Maçã")
 	set("no-accent", "remove", "maca")
-	set("remove-absent", "remove", "Morango")
+	if out := set("remove-absent", "remove", "Morango"); out.Item != nil {
+		t.Fatalf("removing absent item returned an item: %+v", out)
+	}
+	if out := set("finished-rice", "remove", "arroz cozido"); !out.Replayed || out.Item != nil {
+		t.Fatalf("removal replay: %+v", out)
+	}
+	all, err = s.ListInventory(ctx, InventoryListInput{})
+	if err != nil || len(all.Items) != 3 {
+		t.Fatalf("old removal deleted a re-added item: %+v %v", all, err)
+	}
 	for _, in := range []InventoryUpdateInput{{Action: "add", Name: "Ovo"}, {IdempotencyKey: "bad-action", Action: "subtract", Name: "Ovo"}, {IdempotencyKey: "bad-name", Action: "add", Name: " "}} {
 		if _, err = s.UpdateInventory(ctx, in); err == nil {
 			t.Fatalf("accepted invalid input: %+v", in)

@@ -55,8 +55,8 @@ func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
 		}
 		if tool.Name == "diet_update_inventory" || tool.Name == "diet_list_inventory" {
 			raw, err := json.Marshal(tool)
-			if err != nil || strings.Contains(string(raw), "expires_on") {
-				t.Fatalf("inventory tool still advertises expiry: %s %v", raw, err)
+			if err != nil || strings.Contains(string(raw), "expires_on") || strings.Contains(string(raw), `"available"`) {
+				t.Fatalf("inventory tool still advertises removed fields: %s %v", raw, err)
 			}
 		}
 		if tool.InputSchema == nil {
@@ -132,7 +132,10 @@ func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
 	if len(stock["items"].([]any)) != 1 {
 		t.Fatal("meal changed inventory")
 	}
-	call("diet_update_inventory", map[string]any{"idempotency_key": "inventory-remove", "action": "remove", "name": "Alimento de teste"}, false)
+	removedInventory := call("diet_update_inventory", map[string]any{"idempotency_key": "inventory-remove", "action": "remove", "name": "Alimento de teste"}, false)
+	if removedInventory["item"] != nil {
+		t.Fatalf("removal returned an inventory item: %v", removedInventory)
+	}
 	call("diet_update_inventory", map[string]any{"idempotency_key": "inventory-add", "action": "add", "name": "Alimento de teste"}, false)
 	stock = call("diet_list_inventory", map[string]any{}, false)
 	if len(stock["items"].([]any)) != 0 {
@@ -148,6 +151,16 @@ func TestUnifiedProtocolDietLifecycleAndGarminIsolation(t *testing.T) {
 	stock = call("diet_list_inventory", map[string]any{}, false)
 	if _, ok := stock["items"].([]any)[0].(map[string]any)["expires_on"]; ok {
 		t.Fatal("inventory list exposed expiry")
+	}
+	if _, ok := result["item"].(map[string]any)["available"]; ok {
+		t.Fatal("inventory update exposed availability flag")
+	}
+	if _, ok := stock["items"].([]any)[0].(map[string]any)["available"]; ok {
+		t.Fatal("inventory list exposed availability flag")
+	}
+	removedReplay := call("diet_update_inventory", map[string]any{"idempotency_key": "inventory-remove", "action": "remove", "name": "Alimento de teste"}, false)
+	if removedReplay["replayed"] != true || removedReplay["item"] != nil || len(call("diet_list_inventory", map[string]any{}, false)["items"].([]any)) != 1 {
+		t.Fatal("old removal deleted a re-added item")
 	}
 
 	saved := meal["meal"].(map[string]any)

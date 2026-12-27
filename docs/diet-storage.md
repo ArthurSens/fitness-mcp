@@ -31,12 +31,21 @@ separadas: não há identidade ou seleção de conta dentro da biblioteca.
 
 A abertura de um banco privado válido nos schemas 2 ou 3 migra para schema 4
 em uma única transação. O schema 2 recebe as tabelas de metas e seu diário de
-idempotência. Em ambos os casos, a coluna `expires_on` é removida do inventário.
-Alimentos, disponibilidade, versões, datas de atualização, catálogo, snapshots,
-metas e refeições são preservados, sem nova carga da referência.
+idempotência. Em ambos os casos, registros com `available=0` são excluídos e as
+colunas `available` e `expires_on` são removidas do inventário. Os alimentos
+presentes, suas versões e datas de atualização, catálogo, snapshots, metas e
+refeições são preservados, sem nova carga da referência.
+
+A tabela contém somente alimentos presentes. `remove` executa `DELETE` e retorna
+`item: null`, mesmo para um alimento já ausente. Uma inclusão posterior cria um
+registro novo com versão 1; inclusões repetidas enquanto presente incrementam
+a versão do registro existente.
 
 As chaves, hashes e resultados históricos de idempotência são mantidos. Replays
-não expõem o campo removido nem reaplicam ações antigas. Chaves de operações
+não expõem os campos removidos nem reaplicam ações antigas. Resultados antigos
+de remoção são apresentados como `item: null`; repetir uma inclusão antiga não
+recria um alimento excluído, e repetir uma remoção não exclui uma inclusão posterior.
+Chaves de operações
 antigas que incluíam validade continuam reservadas; omitir o campo em uma nova
 requisição muda o conteúdo e resulta em conflito. Use uma chave nova para uma
 nova alteração de disponibilidade.

@@ -37,7 +37,7 @@ type InventoryListInput struct {
 }
 type InventoryUpdateInput struct {
 	IdempotencyKey string `json:"idempotency_key" jsonschema:"Chave única desta alteração. Em retry reutilize a mesma chave e conteúdo; um replay não reaplica uma alteração antiga."`
-	Action         string `json:"action" jsonschema:"add para marcar disponível; remove para marcar indisponível. Somente por declaração explícita do usuário, nunca automaticamente ao registrar refeições."`
+	Action         string `json:"action" jsonschema:"add para incluir no inventário; remove para excluir o registro. Somente por declaração explícita do usuário, nunca automaticamente ao registrar refeições."`
 	Name           string `json:"name" jsonschema:"Nome de ingrediente, produto, sobra ou preparo. Preserve marca e preparo quando informados. Para remover, use o nome retornado por diet_list_inventory. Não inclui quantidades."`
 }
 
@@ -72,5 +72,5 @@ func (s *Service) UpdateInventory(ctx context.Context, in InventoryUpdateInput) 
 		return store.InventoryResult{}, err
 	}
 	hash := fmt.Sprintf("%x", sha256.Sum256(body))
-	return s.Store.SetInventory(ctx, in.IdempotencyKey, hash, nameKey, in.Name, in.Action == "add")
+	return s.Store.SetInventory(ctx, in.IdempotencyKey, hash, nameKey, in.Name, in.Action)
 }
