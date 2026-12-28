@@ -7,12 +7,12 @@ Servidor MCP pessoal **inteiramente em Go**, com uma conexão e dois módulos:
 
 Um processo, um binário e uma imagem Docker. Ferramentas têm prefixos `garmin_` e `diet_`.
 Não há gateway ou processo Python em execução. O pacote Meu Fitness inclui skills para
-registrar, corrigir e repetir refeições com resumo visual do dia, com catálogo versionado em
+registrar, corrigir e repetir refeições, com resumo visual do dia quando há metas vigentes e catálogo versionado em
 `.agents/plugins/marketplace.json`. Veja [marketplace, instalação e atualização](docs/plugin-marketplace.md).
 
 Inclui também `fitness-recommend-recipes`, para escolher o que comer agora com
-alimentos disponíveis e nutrientes calculados, fotos quando disponíveis e gráficos
-do dia e de cada alternativa, ou sugerir delivery explícito.
+alimentos e utensílios disponíveis, fotos quando disponíveis e, com metas vigentes,
+nutrientes calculados e gráficos do dia e de cada alternativa. Também sugere delivery explícito.
 
 ## Executar localmente
 
@@ -441,13 +441,16 @@ O módulo diet salva fórmulas e não depende de Garmin. As skills consultam
 `garmin_get_body_measurements`, selecionam a pesagem mais recente até o dia
 avaliado, convertem a unidade e mostram peso/data/origem do cálculo. Sem peso,
 fórmulas continuam disponíveis mas seus valores diários ficam indisponíveis.
-Macros e fibras continuam nos gráficos; micronutrientes aparecem quando têm metas.
+Quando há metas vigentes, macros e fibras continuam nos gráficos; micronutrientes aparecem quando têm metas.
 Todas as metas são reunidas em um único painel percentual, mantendo critérios,
 valores e unidades nos rótulos. As skills de refeições e receitas apenas consultam
 metas; criar, alterar ou encerrar metas fica fora dessas skills.
-Receitas priorizam metas existentes; sem metas, usam o gasto Garmin disponível.
+Receitas priorizam metas existentes. Sem metas, as skills confirmam registros ou
+sugerem pelo menos três receitas viáveis com quantidades e preparo, sem números
+nutricionais, gráficos ou consultas extras de consumo/Garmin. Os dados nutricionais
+continuam sendo armazenados normalmente nas refeições. Falha ao consultar metas
+é informada e não bloqueia o fluxo simples nem equivale à ausência de metas.
 As novas ferramentas são incluídas por `diet.Diary.RegisterTools` (15 tools).
-Fitness Cloud e sua lista de permissões não são alterados nesta entrega.
 
 Metas `fat_g` referem-se à soma de saturados e insaturados usada na apresentação
 atual. Essa chave existe somente nas metas; não reintroduz um total no catálogo.

@@ -1,6 +1,6 @@
 ---
 name: fitness-log-meal
-description: Obrigatoriamente use essa skill quando o usuário informar que realizou qualquer refeição ou ingeriu qualquer alimento. Registra refeições e cadastra alimentos no Meu Fitness a partir de texto, áudio transcrito, fotos, vídeos e combinações; apresenta nutrientes por item e resumo visual do dia com gasto Garmin. Também corrige, exclui ou repete refeições quando solicitado. Consulta metas existentes para compor o resumo. Use para consumo informado, não para registrar automaticamente planos ou sugestões de alimentação.
+description: Obrigatoriamente use essa skill quando o usuário informar que realizou qualquer refeição ou ingeriu qualquer alimento. Registra refeições e cadastra alimentos no Meu Fitness a partir de texto, áudio transcrito, fotos, vídeos e combinações; apresenta nutrientes por item e resumo visual do dia com gasto Garmin quando existem metas vigentes. Também corrige, exclui ou repete refeições quando solicitado. Consulta metas existentes para compor o resumo. Use para consumo informado, não para registrar automaticamente planos ou sugestões de alimentação.
 ---
 
 # Registro de refeições
@@ -99,7 +99,28 @@ nunca cria, altera ou exclui metas e não chama `diet_update_goals`, mesmo se a
 conversa incluir um pedido de alteração. Gerenciamento de metas fica fora desta
 skill. Falhas de leitura não desfazem uma escrita alimentar concluída.
 
-## Resposta após sucesso
+## Escolher a apresentação após consultar metas
+
+Qualquer meta vigente, inclusive somente de micronutriente ou fibra, ativa a
+apresentação nutricional abaixo. A existência de metas é independente de conseguir
+resolver seus valores por kg: peso indisponível não desativa a apresentação.
+
+Com consulta bem-sucedida e `goals={}`, confirme apenas a operação, alimentos,
+quantidades, data/hora e estimativas ou escolhas relevantes. Em exclusão, confirme
+somente a remoção. Não apresente calorias, macros, micronutrientes, saldo, tabelas
+nutricionais ou gráficos. Não consulte totais de consumo, atividade ou peso Garmin
+para compor essa resposta e não execute renderizadores. O registro continua usando
+o mesmo catálogo, quantidades e cálculo/armazenamento de nutrientes pelas ferramentas;
+as exigências de identificação e confirmação de estimativas permanecem.
+
+Se a consulta de metas falhar, confirme a operação concluída e avise brevemente que
+não foi possível consultar as metas. Não afirme que não existem metas. Continue sem
+resumo nutricional, consultas complementares ou gráficos.
+
+As seções restantes de resposta e visualização aplicam-se quando há metas vigentes,
+para cada dia afetado. Sem metas, encerre após a confirmação simples acima.
+
+## Resposta após sucesso (com metas)
 
 1. Confirme brevemente a operação e a data/hora. Apresente uma tabela, nesta ordem:
    **Alimento | Quantidade | kcal | Proteínas (g) | Carboidratos (g) | Lipídios (g) | Fibras (g)**,
