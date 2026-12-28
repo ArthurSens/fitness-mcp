@@ -2,7 +2,14 @@
 
 Consulte `diet_get_goals` com `date` igual ao dia local avaliado. `goals={}` é
 uma consulta bem-sucedida sem metas; falha, ferramenta ausente ou resposta inválida
-significa metas indisponíveis, não ausência de metas. Continue o fluxo com essa lacuna.
+significa metas indisponíveis, não ausência de metas. Continue o fluxo com essa lacuna, sem afirmar ausência de metas.
+
+Qualquer meta vigente ativa a apresentação nutricional nas skills de registro e
+recomendação, inclusive metas somente de micronutrientes. Sem metas, elas entregam
+confirmação ou sugestões simples, sem números nutricionais, gráficos ou consultas
+complementares de consumo e Garmin. Se a leitura falhar, continuam nesse formato
+simples e avisam que as metas não puderam ser consultadas. Os contratos de peso e
+visualização abaixo aplicam-se à apresentação com metas.
 
 A chave fat_g nas metas representa a soma de saturados e insaturados da apresentação,
 com cobertura parcial se qualquer classe estiver ausente/parcial. Ela não é um campo

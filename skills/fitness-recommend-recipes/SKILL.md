@@ -1,6 +1,6 @@
 ---
 name: fitness-recommend-recipes
-description: Recomenda pelo menos três opções do que comer agora, com receitas baseadas nos alimentos e utensílios disponíveis no Meu Fitness, fotos quando disponíveis e gráficos obrigatórios do dia e de cada opção calculada. Use quando o usuário pedir uma recomendação de refeição, lanche ou receita; também sugere pratos quando o usuário pede explicitamente delivery. Adapta preparos aos recursos disponíveis. Não gerencia inventário, registra consumo nem planeja vários dias.
+description: Recomenda pelo menos três opções do que comer agora, com receitas baseadas nos alimentos e utensílios disponíveis no Meu Fitness, fotos quando disponíveis e gráficos do dia e de cada opção calculada quando existem metas vigentes. Use quando o usuário pedir uma recomendação de refeição, lanche ou receita; também sugere pratos quando o usuário pede explicitamente delivery. Adapta preparos aos recursos disponíveis. Não gerencia inventário, registra consumo nem planeja vários dias.
 ---
 
 # Recomendar o que comer agora
@@ -20,10 +20,24 @@ Quando existirem metas, priorize essas regras ao escolher porções e comparar o
 considerando o consumo registrado e cada simulação independente. Respeite o sentido
 de mínimo, máximo, alvo ou faixa. Não invente meta para campos não definidos.
 Gasto Garmin é contexto complementar e não substitui nem ajusta metas existentes.
-Sem metas (consulta bem-sucedida com goals vazio), use consumo registrado e gasto
-Garmin disponível como referência. Falha de consulta não equivale a goals vazio;
-continue com opções viáveis e explicite que não foi possível avaliar metas. Se só
-uma parte das regras puder ser resolvida, use as conhecidas e informe as lacunas.
+Qualquer meta vigente, inclusive somente de micronutriente ou fibra, ativa a
+apresentação nutricional e os gráficos descritos abaixo. Peso indisponível para
+regras por kg não desativa essa apresentação; use as regras resolvidas e informe lacunas.
+
+Sem metas (consulta bem-sucedida com `goals={}`), sugira refeições com base nos
+alimentos e utensílios disponíveis, pedido e restrições conhecidas. Mantenha pelo
+menos três opções viáveis quando possível, ingredientes, quantidades, preparo e
+fotos quando disponíveis, seguindo as regras de disponibilidade e adaptação abaixo.
+Use tabela **Ingrediente | Quantidade**, com medidas culinárias e g/ml quando úteis.
+Não apresente calorias, macros, micronutrientes, consumo diário, gasto, saldo,
+simulações ou gráficos. Não consulte `diet_get_consumption_totals`, atividade ou
+peso Garmin, nem busque/cadastre composição nutricional ou chame
+`diet_calculate_nutrients` e renderizadores para essas sugestões. Composição
+nutricional desconhecida não impede uma receita culinariamente viável.
+
+Falha de consulta não equivale a goals vazio: continue com sugestões nesse formato
+simples e avise brevemente que não foi possível consultar as metas, sem afirmar que
+não existem. Não bloqueie as opções por essa falha.
 
 ## Consultar o contexto
 
@@ -42,13 +56,13 @@ uma parte das regras puder ser resolvida, use as conhecidas e informe as lacunas
   use disponibilidade explicitamente informada na conversa e indique a lacuna.
   Não presuma utensílios básicos, como faca, panela, fogão ou copo. Ausência do
   cadastro significa disponibilidade desconhecida, não que a pessoa não tenha o item.
-- Consulte `diet_get_consumption_totals` e `garmin_get_daily_activity` para o dia
+- Somente com metas vigentes, consulte `diet_get_consumption_totals` e `garmin_get_daily_activity` para o dia
   local atual. Faça leituras independentes em paralelo quando possível. Totais são
   apenas o consumo registrado; ausência de registros não comprova jejum.
-- Mostre gasto total acumulado Garmin efetivamente retornado (por exemplo,
+- Somente com metas vigentes, mostre gasto total acumulado Garmin efetivamente retornado (por exemplo,
   `totalKilocalories`), sem somar novamente calorias ativas ou de exercícios.
   Não substitua gasto total ausente por calorias ativas.
-- Apresente separadamente uma **projeção de gasto até o fim do dia**, identificada
+- Somente com metas vigentes, apresente separadamente uma **projeção de gasto até o fim do dia**, identificada
   como estimativa. Escolha o cálculo conforme os dados acessíveis; quando útil,
   consulte dias anteriores com `garmin_get_daily_activity`, seguindo a paginação.
   Informe brevemente a base da projeção e o período usado, sem impor fórmula fixa.
@@ -62,7 +76,8 @@ uma parte das regras puder ser resolvida, use as conhecidas e informe as lacunas
 
 Apresente **SEMPRE pelo menos três opções**, numeradas, em cada resposta de
 recomendação, inclusive delivery. Use três como mínimo, não como limite. Escolha
-porções considerando o contexto acessível e mostre seus números para comparação.
+porções considerando o contexto acessível; com metas, mostre os valores nutricionais
+para comparação.
 Com estoque limitado, explore preparos, combinações e porções diferentes dos mesmos
 alimentos; não encerre com uma ou duas opções por conveniência.
 Não trate saldo parcial ou projeção como quantidade obrigatória a comer.
@@ -80,8 +95,8 @@ Não trate saldo parcial ou projeção como quantidade obrigatória a comer.
   viabilizá-las, junto das opções já resolvidas. Não apresente pendências como
   receitas prontas para fazer. Com estoque vazio, informe o impedimento e peça
   disponibilidade. Não mude para delivery por iniciativa própria.
-- Priorize as metas existentes, considerando o consumo registrado; sem metas,
-  considere os nutrientes e calorias ingeridos e o gasto calórico disponível.
+- Com metas, priorize-as considerando o consumo registrado. Sem metas, priorize
+  viabilidade, variedade, praticidade e preferências conhecidas.
 - Restrições explicitamente conhecidas na conversa continuam valendo; não invente
   preferências nem acrescente um fluxo de configuração de perfil.
 
@@ -95,7 +110,7 @@ acessórios ou funções a partir apenas do nome do aparelho.
 
 - Adapte técnica, etapas e porções quando houver base: por exemplo, trocar forno
   por air fryer numa receita compatível ou preparar em levas. Explique brevemente
-  a adaptação e recalcule nutrientes se mudar porções ou ingredientes. Ter um aparelho
+  a adaptação e, com metas, recalcule nutrientes se mudar porções ou ingredientes. Ter um aparelho
   não obriga seu uso nem lhe dá preferência automática.
 - Pergunte por capacidade, potência ou outro detalhe somente quando determinar
   a viabilidade. Nos demais casos, oriente ajustes, como não sobrecarregar o cesto,
@@ -108,7 +123,7 @@ acessórios ou funções a partir apenas do nome do aparelho.
   não invente disponibilidade para completar três opções confirmadas. Reúna dúvidas
   de utensílios, características e ingredientes numa única mensagem.
 
-## Calcular os nutrientes
+## Calcular os nutrientes (somente com metas)
 
 Busque ingredientes com `diet_search_foods`, refinando consultas truncadas. Use IDs
 reais e correspondência de produto, preparo e parte comestível. Para fontes externas
@@ -145,12 +160,17 @@ Quando a pessoa disser que vai pedir comida, sugira pratos sem exigir inventári
 Use restaurante, cardápio, composição e porção quando fornecidos e refine na conversa.
 Sem esses detalhes, apresente opções de pratos e peça os detalhes necessários junto
 delas. Não invente disponibilidade comercial, ingredientes exatos ou valores calculados.
-Se houver base para estimar uma composição, identifique ingredientes/porções assumidos
+Com metas, se houver base para estimar uma composição, identifique ingredientes/porções assumidos
 e estimativas, usando a ferramenta para calcular os componentes resolvidos. Dados
 nutricionais oficiais do prato podem ser apresentados como tal, distinguindo-os de
 cálculo por ingrediente. Não peça comida pelo usuário.
 
 ## Apresentar
+
+Sem metas ou com metas indisponíveis, entregue as opções no formato simples definido
+em “Metas como prioridade”, com fotos conforme as orientações abaixo, e encerre.
+As exigências restantes de números, tabelas nutricionais e gráficos desta seção
+aplicam-se somente quando há pelo menos uma meta vigente.
 
 Antes das opções, mostre uma vez o contexto do dia: consumo registrado com calorias,
 proteínas, carboidratos, lipídios e fibras do dia, gasto acumulado Garmin e projeção
@@ -270,7 +290,7 @@ explique o erro/limitação específica, preserve os números em tabelas e deixe
 quais gráficos não puderam ser exibidos. Não declare que foram renderizados.
 Não copie dados sintéticos de testes para respostas reais.
 
-Antes de concluir, confira: pelo menos três propostas; resumo do dia incorporado;
+Com metas vigentes, antes de concluir, confira: pelo menos três propostas; resumo do dia incorporado;
 um gráfico incorporado por opção calculada; todas as imagens referenciadas existem;
 cores fixas, unidades e alternativas independentes preservadas. Uma opção pendente
 por falta de composição não recebe gráfico com números inventados.
